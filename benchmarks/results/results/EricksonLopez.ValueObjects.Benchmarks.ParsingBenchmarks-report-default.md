@@ -10,33 +10,33 @@ INTEL XEON PLATINUM 8573C 2.91GHz, 1 CPU, 4 logical and 2 physical cores
 
  Method                      | Job       | Runtime   | Mean      | Error    | StdDev   | Ratio | RatioSD | Gen0   | Allocated | Alloc Ratio |
 ---------------------------- |---------- |---------- |----------:|---------:|---------:|------:|--------:|-------:|----------:|------------:|
- Parse_Percentage_String     | .NET 10.0 | .NET 10.0 |  41.56 ns | 0.168 ns | 0.140 ns |  0.69 |    0.00 |      - |         - |          NA |
- Parse_Percentage_String     | .NET 8.0  | .NET 8.0  |  60.44 ns | 0.243 ns | 0.216 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_Percentage_String     | .NET 9.0  | .NET 9.0  |  52.65 ns | 0.286 ns | 0.239 ns |  0.87 |    0.00 |      - |         - |          NA |
+ Parse_Percentage_String     | .NET 10.0 | .NET 10.0 |  43.25 ns | 0.312 ns | 0.292 ns |  0.71 |    0.01 |      - |         - |          NA |
+ Parse_Percentage_String     | .NET 8.0  | .NET 8.0  |  60.84 ns | 0.342 ns | 0.286 ns |  1.00 |    0.01 |      - |         - |          NA |
+ Parse_Percentage_String     | .NET 9.0  | .NET 9.0  |  53.63 ns | 0.225 ns | 0.199 ns |  0.88 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_Percentage_Span       | .NET 10.0 | .NET 10.0 |  42.28 ns | 0.119 ns | 0.099 ns |  0.57 |    0.00 |      - |         - |          NA |
- Parse_Percentage_Span       | .NET 8.0  | .NET 8.0  |  73.79 ns | 0.191 ns | 0.178 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_Percentage_Span       | .NET 9.0  | .NET 9.0  |  68.80 ns | 0.152 ns | 0.134 ns |  0.93 |    0.00 |      - |         - |          NA |
+ Parse_Percentage_Span       | .NET 10.0 | .NET 10.0 |  42.76 ns | 0.205 ns | 0.171 ns |  0.57 |    0.00 |      - |         - |          NA |
+ Parse_Percentage_Span       | .NET 8.0  | .NET 8.0  |  74.47 ns | 0.184 ns | 0.163 ns |  1.00 |    0.00 |      - |         - |          NA |
+ Parse_Percentage_Span       | .NET 9.0  | .NET 9.0  |  71.21 ns | 0.168 ns | 0.149 ns |  0.96 |    0.00 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- TryParse_Percentage_Span    | .NET 10.0 | .NET 10.0 |  39.87 ns | 0.241 ns | 0.201 ns |  0.62 |    0.00 |      - |         - |          NA |
- TryParse_Percentage_Span    | .NET 8.0  | .NET 8.0  |  63.88 ns | 0.365 ns | 0.341 ns |  1.00 |    0.01 |      - |         - |          NA |
- TryParse_Percentage_Span    | .NET 9.0  | .NET 9.0  |  51.70 ns | 0.209 ns | 0.185 ns |  0.81 |    0.01 |      - |         - |          NA |
+ TryParse_Percentage_Span    | .NET 10.0 | .NET 10.0 |  39.87 ns | 0.210 ns | 0.196 ns |  0.66 |    0.00 |      - |         - |          NA |
+ TryParse_Percentage_Span    | .NET 8.0  | .NET 8.0  |  60.48 ns | 0.336 ns | 0.315 ns |  1.00 |    0.01 |      - |         - |          NA |
+ TryParse_Percentage_Span    | .NET 9.0  | .NET 9.0  |  52.14 ns | 0.156 ns | 0.138 ns |  0.86 |    0.00 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_Cuit_String           | .NET 10.0 | .NET 10.0 |  41.67 ns | 0.184 ns | 0.163 ns |  0.79 |    0.01 | 0.0005 |      48 B |        1.00 |
- Parse_Cuit_String           | .NET 8.0  | .NET 8.0  |  52.52 ns | 0.376 ns | 0.333 ns |  1.00 |    0.01 | 0.0005 |      48 B |        1.00 |
- Parse_Cuit_String           | .NET 9.0  | .NET 9.0  |  48.77 ns | 0.222 ns | 0.197 ns |  0.93 |    0.01 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_String           | .NET 10.0 | .NET 10.0 |  41.34 ns | 0.215 ns | 0.201 ns |  0.81 |    0.01 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_String           | .NET 8.0  | .NET 8.0  |  51.22 ns | 0.261 ns | 0.244 ns |  1.00 |    0.01 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_String           | .NET 9.0  | .NET 9.0  |  42.73 ns | 0.290 ns | 0.243 ns |  0.83 |    0.01 | 0.0005 |      48 B |        1.00 |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_Cuit_Span             | .NET 10.0 | .NET 10.0 |  46.15 ns | 0.199 ns | 0.186 ns |  0.90 |    0.00 | 0.0005 |      48 B |        1.00 |
- Parse_Cuit_Span             | .NET 8.0  | .NET 8.0  |  51.06 ns | 0.095 ns | 0.084 ns |  1.00 |    0.00 | 0.0005 |      48 B |        1.00 |
- Parse_Cuit_Span             | .NET 9.0  | .NET 9.0  |  42.92 ns | 0.164 ns | 0.154 ns |  0.84 |    0.00 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_Span             | .NET 10.0 | .NET 10.0 |  55.24 ns | 0.693 ns | 0.648 ns |  1.10 |    0.01 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_Span             | .NET 8.0  | .NET 8.0  |  50.14 ns | 0.220 ns | 0.195 ns |  1.00 |    0.01 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_Span             | .NET 9.0  | .NET 9.0  |  42.47 ns | 0.120 ns | 0.113 ns |  0.85 |    0.00 | 0.0005 |      48 B |        1.00 |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_Cuit_Utf8             | .NET 10.0 | .NET 10.0 |  54.73 ns | 0.174 ns | 0.163 ns |  0.97 |    0.00 | 0.0005 |      48 B |        1.00 |
- Parse_Cuit_Utf8             | .NET 8.0  | .NET 8.0  |  56.70 ns | 0.214 ns | 0.189 ns |  1.00 |    0.00 | 0.0005 |      48 B |        1.00 |
- Parse_Cuit_Utf8             | .NET 9.0  | .NET 9.0  |  51.65 ns | 0.219 ns | 0.194 ns |  0.91 |    0.00 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_Utf8             | .NET 10.0 | .NET 10.0 |  48.51 ns | 0.261 ns | 0.244 ns |  0.85 |    0.00 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_Utf8             | .NET 8.0  | .NET 8.0  |  56.88 ns | 0.126 ns | 0.105 ns |  1.00 |    0.00 | 0.0005 |      48 B |        1.00 |
+ Parse_Cuit_Utf8             | .NET 9.0  | .NET 9.0  |  53.05 ns | 0.131 ns | 0.122 ns |  0.93 |    0.00 | 0.0005 |      48 B |        1.00 |
                              |           |           |           |          |          |       |         |        |           |             |
- TryParse_Cuit_Utf8          | .NET 10.0 | .NET 10.0 |  47.76 ns | 0.070 ns | 0.058 ns |  0.83 |    0.01 | 0.0005 |      48 B |        1.00 |
- TryParse_Cuit_Utf8          | .NET 8.0  | .NET 8.0  |  57.66 ns | 0.468 ns | 0.438 ns |  1.00 |    0.01 | 0.0005 |      48 B |        1.00 |
- TryParse_Cuit_Utf8          | .NET 9.0  | .NET 9.0  |  49.82 ns | 0.232 ns | 0.194 ns |  0.86 |    0.01 | 0.0005 |      48 B |        1.00 |
+ TryParse_Cuit_Utf8          | .NET 10.0 | .NET 10.0 |  48.68 ns | 0.300 ns | 0.250 ns |  0.83 |    0.01 | 0.0005 |      48 B |        1.00 |
+ TryParse_Cuit_Utf8          | .NET 8.0  | .NET 8.0  |  58.81 ns | 0.339 ns | 0.301 ns |  1.00 |    0.01 | 0.0005 |      48 B |        1.00 |
+ TryParse_Cuit_Utf8          | .NET 9.0  | .NET 9.0  |  49.42 ns | 0.190 ns | 0.178 ns |  0.84 |    0.01 | 0.0005 |      48 B |        1.00 |
                              |           |           |           |          |          |       |         |        |           |             |
  Parse_Cbu_String            | .NET 10.0 | .NET 10.0 |        NA |       NA |       NA |     ? |       ? |     NA |        NA |           ? |
  Parse_Cbu_String            | .NET 8.0  | .NET 8.0  |        NA |       NA |       NA |     ? |       ? |     NA |        NA |           ? |
@@ -50,57 +50,57 @@ INTEL XEON PLATINUM 8573C 2.91GHz, 1 CPU, 4 logical and 2 physical cores
  Parse_Cbu_Utf8              | .NET 8.0  | .NET 8.0  |        NA |       NA |       NA |     ? |       ? |     NA |        NA |           ? |
  Parse_Cbu_Utf8              | .NET 9.0  | .NET 9.0  |        NA |       NA |       NA |     ? |       ? |     NA |        NA |           ? |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_Money_String          | .NET 10.0 | .NET 10.0 |  76.09 ns | 0.565 ns | 0.529 ns |  0.80 |    0.01 |      - |         - |          NA |
- Parse_Money_String          | .NET 8.0  | .NET 8.0  |  95.08 ns | 0.364 ns | 0.340 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_Money_String          | .NET 9.0  | .NET 9.0  |  82.19 ns | 0.254 ns | 0.238 ns |  0.86 |    0.00 |      - |         - |          NA |
+ Parse_Money_String          | .NET 10.0 | .NET 10.0 |  77.12 ns | 0.395 ns | 0.350 ns |  0.80 |    0.00 |      - |         - |          NA |
+ Parse_Money_String          | .NET 8.0  | .NET 8.0  |  96.21 ns | 0.389 ns | 0.364 ns |  1.00 |    0.01 |      - |         - |          NA |
+ Parse_Money_String          | .NET 9.0  | .NET 9.0  |  85.28 ns | 0.505 ns | 0.448 ns |  0.89 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_Money_Span            | .NET 10.0 | .NET 10.0 |  82.68 ns | 0.270 ns | 0.253 ns |  0.86 |    0.00 |      - |         - |          NA |
- Parse_Money_Span            | .NET 8.0  | .NET 8.0  |  95.92 ns | 0.471 ns | 0.440 ns |  1.00 |    0.01 |      - |         - |          NA |
- Parse_Money_Span            | .NET 9.0  | .NET 9.0  |  82.25 ns | 0.425 ns | 0.377 ns |  0.86 |    0.01 |      - |         - |          NA |
+ Parse_Money_Span            | .NET 10.0 | .NET 10.0 |  83.81 ns | 0.293 ns | 0.260 ns |  0.85 |    0.00 |      - |         - |          NA |
+ Parse_Money_Span            | .NET 8.0  | .NET 8.0  |  98.39 ns | 0.348 ns | 0.326 ns |  1.00 |    0.00 |      - |         - |          NA |
+ Parse_Money_Span            | .NET 9.0  | .NET 9.0  |  83.09 ns | 0.309 ns | 0.289 ns |  0.84 |    0.00 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- TryParse_Money_Span         | .NET 10.0 | .NET 10.0 |  67.34 ns | 0.213 ns | 0.177 ns |  0.75 |    0.00 |      - |         - |          NA |
- TryParse_Money_Span         | .NET 8.0  | .NET 8.0  |  90.21 ns | 0.191 ns | 0.169 ns |  1.00 |    0.00 |      - |         - |          NA |
- TryParse_Money_Span         | .NET 9.0  | .NET 9.0  |  77.54 ns | 0.448 ns | 0.419 ns |  0.86 |    0.00 |      - |         - |          NA |
+ TryParse_Money_Span         | .NET 10.0 | .NET 10.0 |  69.07 ns | 0.754 ns | 0.705 ns |  0.73 |    0.01 |      - |         - |          NA |
+ TryParse_Money_Span         | .NET 8.0  | .NET 8.0  |  94.56 ns | 0.411 ns | 0.364 ns |  1.00 |    0.01 |      - |         - |          NA |
+ TryParse_Money_Span         | .NET 9.0  | .NET 9.0  |  77.18 ns | 0.476 ns | 0.445 ns |  0.82 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- TryFormat_Money_Span        | .NET 10.0 | .NET 10.0 |  50.87 ns | 0.195 ns | 0.173 ns |  1.15 |    0.01 |      - |         - |          NA |
- TryFormat_Money_Span        | .NET 8.0  | .NET 8.0  |  44.06 ns | 0.330 ns | 0.308 ns |  1.00 |    0.01 |      - |         - |          NA |
- TryFormat_Money_Span        | .NET 9.0  | .NET 9.0  |  43.41 ns | 0.377 ns | 0.353 ns |  0.99 |    0.01 |      - |         - |          NA |
+ TryFormat_Money_Span        | .NET 10.0 | .NET 10.0 |  51.71 ns | 0.103 ns | 0.080 ns |  1.03 |    0.01 |      - |         - |          NA |
+ TryFormat_Money_Span        | .NET 8.0  | .NET 8.0  |  50.04 ns | 0.261 ns | 0.244 ns |  1.00 |    0.01 |      - |         - |          NA |
+ TryFormat_Money_Span        | .NET 9.0  | .NET 9.0  |  45.32 ns | 0.223 ns | 0.186 ns |  0.91 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_DateRange_String      | .NET 10.0 | .NET 10.0 | 200.11 ns | 0.798 ns | 0.707 ns |  0.91 |    0.00 |      - |         - |          NA |
- Parse_DateRange_String      | .NET 8.0  | .NET 8.0  | 219.26 ns | 0.926 ns | 0.773 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_DateRange_String      | .NET 9.0  | .NET 9.0  | 203.56 ns | 1.072 ns | 0.951 ns |  0.93 |    0.01 |      - |         - |          NA |
+ Parse_DateRange_String      | .NET 10.0 | .NET 10.0 | 201.72 ns | 1.169 ns | 1.094 ns |  0.87 |    0.01 |      - |         - |          NA |
+ Parse_DateRange_String      | .NET 8.0  | .NET 8.0  | 231.82 ns | 1.001 ns | 0.887 ns |  1.00 |    0.01 |      - |         - |          NA |
+ Parse_DateRange_String      | .NET 9.0  | .NET 9.0  | 207.19 ns | 0.800 ns | 0.709 ns |  0.89 |    0.00 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_DateRange_Span        | .NET 10.0 | .NET 10.0 | 196.26 ns | 0.879 ns | 0.779 ns |  0.90 |    0.00 |      - |         - |          NA |
- Parse_DateRange_Span        | .NET 8.0  | .NET 8.0  | 218.69 ns | 0.713 ns | 0.667 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_DateRange_Span        | .NET 9.0  | .NET 9.0  | 202.60 ns | 0.509 ns | 0.476 ns |  0.93 |    0.00 |      - |         - |          NA |
+ Parse_DateRange_Span        | .NET 10.0 | .NET 10.0 | 201.71 ns | 1.218 ns | 1.080 ns |  0.93 |    0.01 |      - |         - |          NA |
+ Parse_DateRange_Span        | .NET 8.0  | .NET 8.0  | 216.62 ns | 0.687 ns | 0.609 ns |  1.00 |    0.00 |      - |         - |          NA |
+ Parse_DateRange_Span        | .NET 9.0  | .NET 9.0  | 207.93 ns | 0.664 ns | 0.621 ns |  0.96 |    0.00 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- TryParse_DateRange_Span     | .NET 10.0 | .NET 10.0 | 195.41 ns | 0.979 ns | 0.818 ns |  0.89 |    0.00 |      - |         - |          NA |
- TryParse_DateRange_Span     | .NET 8.0  | .NET 8.0  | 219.98 ns | 0.738 ns | 0.690 ns |  1.00 |    0.00 |      - |         - |          NA |
- TryParse_DateRange_Span     | .NET 9.0  | .NET 9.0  | 204.49 ns | 0.383 ns | 0.340 ns |  0.93 |    0.00 |      - |         - |          NA |
+ TryParse_DateRange_Span     | .NET 10.0 | .NET 10.0 | 195.07 ns | 0.874 ns | 0.775 ns |  0.86 |    0.00 |      - |         - |          NA |
+ TryParse_DateRange_Span     | .NET 8.0  | .NET 8.0  | 226.55 ns | 0.762 ns | 0.636 ns |  1.00 |    0.00 |      - |         - |          NA |
+ TryParse_DateRange_Span     | .NET 9.0  | .NET 9.0  | 203.49 ns | 0.806 ns | 0.754 ns |  0.90 |    0.00 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_TimeRange_String      | .NET 10.0 | .NET 10.0 | 258.48 ns | 0.355 ns | 0.314 ns |  1.02 |    0.00 |      - |         - |          NA |
- Parse_TimeRange_String      | .NET 8.0  | .NET 8.0  | 254.35 ns | 1.155 ns | 1.024 ns |  1.00 |    0.01 |      - |         - |          NA |
- Parse_TimeRange_String      | .NET 9.0  | .NET 9.0  | 259.21 ns | 1.205 ns | 1.127 ns |  1.02 |    0.01 |      - |         - |          NA |
+ Parse_TimeRange_String      | .NET 10.0 | .NET 10.0 | 263.13 ns | 1.120 ns | 0.993 ns |  1.01 |    0.01 |      - |         - |          NA |
+ Parse_TimeRange_String      | .NET 8.0  | .NET 8.0  | 261.08 ns | 1.441 ns | 1.348 ns |  1.00 |    0.01 |      - |         - |          NA |
+ Parse_TimeRange_String      | .NET 9.0  | .NET 9.0  | 266.66 ns | 1.319 ns | 1.234 ns |  1.02 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_TimeRange_Span        | .NET 10.0 | .NET 10.0 | 263.09 ns | 0.502 ns | 0.469 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_TimeRange_Span        | .NET 8.0  | .NET 8.0  | 262.29 ns | 0.864 ns | 0.766 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_TimeRange_Span        | .NET 9.0  | .NET 9.0  | 257.03 ns | 0.707 ns | 0.662 ns |  0.98 |    0.00 |      - |         - |          NA |
+ Parse_TimeRange_Span        | .NET 10.0 | .NET 10.0 | 267.83 ns | 1.359 ns | 1.135 ns |  1.03 |    0.00 |      - |         - |          NA |
+ Parse_TimeRange_Span        | .NET 8.0  | .NET 8.0  | 261.15 ns | 0.727 ns | 0.645 ns |  1.00 |    0.00 |      - |         - |          NA |
+ Parse_TimeRange_Span        | .NET 9.0  | .NET 9.0  | 258.51 ns | 1.190 ns | 1.055 ns |  0.99 |    0.00 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- TryParse_TimeRange_Span     | .NET 10.0 | .NET 10.0 | 256.00 ns | 0.393 ns | 0.307 ns |  0.98 |    0.00 |      - |         - |          NA |
- TryParse_TimeRange_Span     | .NET 8.0  | .NET 8.0  | 260.93 ns | 1.058 ns | 0.990 ns |  1.00 |    0.01 |      - |         - |          NA |
- TryParse_TimeRange_Span     | .NET 9.0  | .NET 9.0  | 253.45 ns | 0.546 ns | 0.484 ns |  0.97 |    0.00 |      - |         - |          NA |
+ TryParse_TimeRange_Span     | .NET 10.0 | .NET 10.0 | 261.47 ns | 0.685 ns | 0.607 ns |  1.01 |    0.01 |      - |         - |          NA |
+ TryParse_TimeRange_Span     | .NET 8.0  | .NET 8.0  | 259.14 ns | 2.044 ns | 1.912 ns |  1.00 |    0.01 |      - |         - |          NA |
+ TryParse_TimeRange_Span     | .NET 9.0  | .NET 9.0  | 252.82 ns | 0.982 ns | 0.918 ns |  0.98 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_GeoCoordinate_String  | .NET 10.0 | .NET 10.0 | 107.07 ns | 0.534 ns | 0.500 ns |  0.80 |    0.00 |      - |         - |          NA |
- Parse_GeoCoordinate_String  | .NET 8.0  | .NET 8.0  | 134.33 ns | 0.536 ns | 0.501 ns |  1.00 |    0.01 |      - |         - |          NA |
- Parse_GeoCoordinate_String  | .NET 9.0  | .NET 9.0  | 119.72 ns | 0.464 ns | 0.412 ns |  0.89 |    0.00 |      - |         - |          NA |
+ Parse_GeoCoordinate_String  | .NET 10.0 | .NET 10.0 | 101.94 ns | 0.596 ns | 0.557 ns |  0.71 |    0.01 |      - |         - |          NA |
+ Parse_GeoCoordinate_String  | .NET 8.0  | .NET 8.0  | 143.49 ns | 1.405 ns | 1.314 ns |  1.00 |    0.01 |      - |         - |          NA |
+ Parse_GeoCoordinate_String  | .NET 9.0  | .NET 9.0  | 124.94 ns | 0.731 ns | 0.684 ns |  0.87 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- Parse_GeoCoordinate_Span    | .NET 10.0 | .NET 10.0 | 101.35 ns | 0.488 ns | 0.457 ns |  0.75 |    0.00 |      - |         - |          NA |
- Parse_GeoCoordinate_Span    | .NET 8.0  | .NET 8.0  | 134.99 ns | 0.509 ns | 0.476 ns |  1.00 |    0.00 |      - |         - |          NA |
- Parse_GeoCoordinate_Span    | .NET 9.0  | .NET 9.0  | 123.15 ns | 0.575 ns | 0.538 ns |  0.91 |    0.00 |      - |         - |          NA |
+ Parse_GeoCoordinate_Span    | .NET 10.0 | .NET 10.0 | 106.39 ns | 0.880 ns | 0.780 ns |  0.72 |    0.01 |      - |         - |          NA |
+ Parse_GeoCoordinate_Span    | .NET 8.0  | .NET 8.0  | 147.38 ns | 1.351 ns | 1.264 ns |  1.00 |    0.01 |      - |         - |          NA |
+ Parse_GeoCoordinate_Span    | .NET 9.0  | .NET 9.0  | 122.87 ns | 0.880 ns | 0.823 ns |  0.83 |    0.01 |      - |         - |          NA |
                              |           |           |           |          |          |       |         |        |           |             |
- TryParse_GeoCoordinate_Span | .NET 10.0 | .NET 10.0 | 100.99 ns | 0.828 ns | 0.775 ns |  0.74 |    0.01 |      - |         - |          NA |
- TryParse_GeoCoordinate_Span | .NET 8.0  | .NET 8.0  | 136.20 ns | 0.614 ns | 0.574 ns |  1.00 |    0.01 |      - |         - |          NA |
- TryParse_GeoCoordinate_Span | .NET 9.0  | .NET 9.0  | 116.45 ns | 0.690 ns | 0.646 ns |  0.86 |    0.01 |      - |         - |          NA |
+ TryParse_GeoCoordinate_Span | .NET 10.0 | .NET 10.0 | 112.28 ns | 0.490 ns | 0.459 ns |  0.80 |    0.01 |      - |         - |          NA |
+ TryParse_GeoCoordinate_Span | .NET 8.0  | .NET 8.0  | 140.02 ns | 1.528 ns | 1.276 ns |  1.00 |    0.01 |      - |         - |          NA |
+ TryParse_GeoCoordinate_Span | .NET 9.0  | .NET 9.0  | 123.90 ns | 0.741 ns | 0.693 ns |  0.88 |    0.01 |      - |         - |          NA |
 
 Benchmarks with issues:
   ParsingBenchmarks.Parse_Cbu_String: .NET 10.0(Runtime=.NET 10.0, Toolchain=net10.0)
