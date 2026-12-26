@@ -1,21 +1,30 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Linq;
+using System.Diagnostics;
 using EricksonLopez.Result;
 
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a telephone number formatted according to the E.164 international standard.
+/// Represents a telephone number formatted according to the ITU-T E.164 international standard.
 /// </summary>
-public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparable<PhoneNumber>, IComparable, IParsable<PhoneNumber>, ISpanParsable<PhoneNumber>
+[SensitiveData(mask: "+***")]
+[DebuggerDisplay("{ToMaskedString(),nq}")]
+public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparable<PhoneNumber>, IComparable, IParsable<PhoneNumber>, ISpanParsable<PhoneNumber>, IFormattable
 {
+    private readonly string _value;
+
     /// <summary>
     /// Gets the international telephone number string including the leading <c>+</c> prefix.
     /// </summary>
-    public string Value { get; }
+    public string Value => _value ?? string.Empty;
 
-    private PhoneNumber(string value) => Value = value;
+    /// <summary>
+    /// Gets a value indicating whether this <see cref="PhoneNumber"/> instance was initialized through a factory rather than <c>default(PhoneNumber)</c>.
+    /// </summary>
+    public bool IsInitialized => !string.IsNullOrEmpty(_value);
+
+    private PhoneNumber(string value) => _value = value;
 
     /// <summary>
     /// Creates a validated <see cref="PhoneNumber"/> instance from an input telephone string.
@@ -39,7 +48,13 @@ public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparab
                 "PhoneNumber.Required", "Phone number is required."));
         }
 
-        Span<char> buffer = trimmed.Length <= 64 ? stackalloc char[trimmed.Length] : new char[trimmed.Length];
+        if (trimmed.Length > 64)
+        {
+            return Result<PhoneNumber>.Failure(Error.Validation(
+                "PhoneNumber.TooLong", "Phone number must be at most 64 characters."));
+        }
+
+        Span<char> buffer = stackalloc char[trimmed.Length];
         int pos = 0;
         foreach (char c in trimmed)
         {
@@ -58,11 +73,11 @@ public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparab
         }
 
         ReadOnlySpan<char> numberPart = cleaned[1..];
-        if (numberPart.Length is < 8 or > 15)
+        if (numberPart.Length is < 8 or > 15 || numberPart[0] == '0')
         {
             return Result<PhoneNumber>.Failure(Error.Validation(
                 "PhoneNumber.InvalidFormat",
-                "Phone number must be E.164 format with 8-15 digits after '+'."));
+                "Phone number must be E.164 format with a non-zero country code and 8-15 digits after '+'."));
         }
 
         for (int i = 0; i < numberPart.Length; i++)
@@ -75,13 +90,13 @@ public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparab
             }
         }
 
-        return Result<PhoneNumber>.Success(new PhoneNumber(new string(cleaned)));
+        return Result<PhoneNumber>.Success(new PhoneNumber(cleaned.ToString()));
     }
 
     /// <summary>
     /// Gets the numerical telephone digits excluding the leading <c>+</c> prefix.
     /// </summary>
-    public string DigitsOnly => Value?[1..] ?? string.Empty;
+    public string DigitsOnly => Value.Length > 1 ? Value[1..] : string.Empty;
 
     /// <summary>
     /// Gets a human-readable formatted representation of the phone number when applicable.
@@ -98,7 +113,7 @@ public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparab
     public int CompareTo(PhoneNumber other) => string.Compare(Value, other.Value, StringComparison.Ordinal);
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="PhoneNumber"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="PhoneNumber"/>.</exception>
     public int CompareTo(object? obj) =>
         obj is PhoneNumber other ? CompareTo(other) : throw new ArgumentException("Object is not a PhoneNumber", nameof(obj));
 
@@ -138,12 +153,40 @@ public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparab
     public override string ToString() => Value ?? string.Empty;
 
     /// <summary>
+    /// Formats the phone number using <c>"M"</c> (masked) or general E.164 format.
+    /// </summary>
+    /// <param name="format">The format specifier (<c>"M"</c> for masked, <c>"G"</c> or <see langword="null"/> for canonical E.164).</param>
+    /// <param name="formatProvider">An optional format provider.</param>
+    /// <returns>The formatted phone number string.</returns>
+    public string ToString(string? format, IFormatProvider? formatProvider = null) =>
+        string.Equals(format, "M", StringComparison.OrdinalIgnoreCase) ? ToMaskedString() : (Value ?? string.Empty);
+
+    /// <summary>
+    /// Returns the phone number with leading subscriber digits redacted for diagnostic logging per ADR-013.
+    /// </summary>
+    /// <returns>The masked phone number showing only the <c>+</c> sign and last 4 digits, or <see cref="string.Empty"/> when uninitialized.</returns>
+    public string ToMaskedString()
+    {
+        if (string.IsNullOrEmpty(Value))
+        {
+            return string.Empty;
+        }
+
+        if (Value.Length <= 5)
+        {
+            return "+***";
+        }
+
+        return string.Concat("+***", Value.AsSpan(Value.Length - 4));
+    }
+
+    /// <summary>
     /// Parses a string into a <see cref="PhoneNumber"/>.
     /// </summary>
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="PhoneNumber"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid phone number format</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid phone number format.</exception>
     public static PhoneNumber Parse(string s, IFormatProvider? provider = null)
     {
         var result = Create(s);
@@ -176,6 +219,7 @@ public readonly record struct PhoneNumber : IValueObject<PhoneNumber>, IComparab
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="PhoneNumber"/>.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid phone number format.</exception>
     public static PhoneNumber Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
     {
         var result = Create(s);

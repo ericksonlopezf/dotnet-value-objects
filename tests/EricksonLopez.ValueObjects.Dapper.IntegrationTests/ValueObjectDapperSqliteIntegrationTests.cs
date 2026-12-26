@@ -17,6 +17,7 @@ namespace EricksonLopez.ValueObjects.Dapper.IntegrationTests;
 /// Integration tests verifying end-to-end Dapper persistence, parameterization, and query materialization
 /// with Value Objects against a real SQLite In-Memory database engine.
 /// </summary>
+[Collection("SqlMapperTypeHandlers")]
 public sealed class ValueObjectDapperSqliteIntegrationTests
 {
     static ValueObjectDapperSqliteIntegrationTests()
@@ -160,7 +161,8 @@ public sealed class ValueObjectDapperSqliteIntegrationTests
         var assertion = await act.Should().ThrowAsync<DataException>();
         assertion.Which.Message.Should().Contain("Error parsing column");
         assertion.WithInnerException<DataException>()
-            .WithMessage("*Failed to map database value 'INVALID--EMAIL@@.com..' to 'Email'*");
+            .WithMessage("*Failed to map database value '[REDACTED]' to 'Email'*");
+        assertion.Which.InnerException!.Message.Should().NotContain("INVALID--EMAIL");
     }
 
     [Fact]

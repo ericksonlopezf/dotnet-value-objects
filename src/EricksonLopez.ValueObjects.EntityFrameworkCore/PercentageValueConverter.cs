@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
-namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
-
-using System;
-using EricksonLopez.ValueObjects;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
 
 /// <summary>
 /// Provides an Entity Framework Core <see cref="ValueConverter{TModel, TProvider}"/> for <see cref="Percentage"/>.
@@ -15,8 +13,8 @@ public sealed class PercentageValueConverter : ValueConverter<Percentage, decima
     /// </summary>
     public PercentageValueConverter()
         : base(
-            percentage => percentage.Value,
-            value => Percentage.Create(value).Value)
+            percentage => CoreValueObjectFactories.EnsureInitialized(percentage, percentage.IsInitialized, percentage.Value),
+            value => CoreValueObjectFactories.Hydrate(value, Percentage.Create))
     {
     }
 }

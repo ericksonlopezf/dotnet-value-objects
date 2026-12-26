@@ -1,74 +1,24 @@
 # Public API Inventory
 
-> **Complete Catalog of Types, Structs, and Interfaces across all 13 NuGet Packages**
+> **Canonical 9-Column AST Inventory:** See [`docs/showcase/api-inventory.md`](showcase/api-inventory.md) for the complete 2,222-entry Roslyn AST inventory across all 14 NuGet packages (`EricksonLopez.ValueObjects`, 6 `Fiscal.*` satellites, `EntityFrameworkCore`, `Dapper`, `Serialization.Json`, `DomainPrimitives`, `Testing`, `Analyzers`, and `Generators`).
 
 ---
 
-## 1. Core Abstractions & Primitives (`EricksonLopez.ValueObjects`)
+## 1. Package Summary (All 14 `src/` Projects)
 
-| Type | Kind | Namespace | Description |
-|---|---|---|---|
-| `IValueObject` | Interface | `EricksonLopez.ValueObjects` | Root marker interface for all value objects |
-| `IValueObject<TSelf>` | Interface | `EricksonLopez.ValueObjects` | Strongly typed contract for equatable value objects |
-| `ValueObject` | Abstract Record Class | `EricksonLopez.ValueObjects` | Base record for multi-component composite objects |
-| `SingleValueObject<TSelf, TValue>` | Abstract Record Class | `EricksonLopez.ValueObjects` | Base record for single-value wrappers with explicit casts |
-| `StringValueObject<TSelf>` | Abstract Record Class | `EricksonLopez.ValueObjects` | Base record for sanitized and validated string types |
-| `Money` | `readonly record struct` | `EricksonLopez.ValueObjects` | High-precision monetary amount + ISO 4217 CurrencyCode |
-| `CurrencyCode` | `readonly record struct` | `EricksonLopez.ValueObjects` | ISO 4217 3-letter currency identifier |
-| `Percentage` | `readonly record struct` | `EricksonLopez.ValueObjects` | 0.00% to 100.00% fractional value |
-| `TaxRate` | `readonly record struct` | `EricksonLopez.ValueObjects` | Statutory tax rate calculation struct |
-| `DiscountRate` | `readonly record struct` | `EricksonLopez.ValueObjects` | Commercial discount rate struct |
-| `ExchangeRate` | `readonly record struct` | `EricksonLopez.ValueObjects` | Currency conversion rate pair |
-| `Range<T>` | `readonly record struct` | `EricksonLopez.ValueObjects` | Generic inclusive interval `[Start .. End]` |
-| `BusinessDate` | `readonly record struct` | `EricksonLopez.ValueObjects` | Commercial accounting date based on `DateOnly` |
-| `TimeRange` | Composite Record | `EricksonLopez.ValueObjects` | Time interval supporting overnight shifts |
-| `Address` | Composite Record | `EricksonLopez.ValueObjects` | Normalized physical postal address |
-| `FullName` | Composite Record | `EricksonLopez.ValueObjects` | Structured person name (First, Last, Middle) |
-| `Email` | `readonly record struct` | `EricksonLopez.ValueObjects` | Validated email address with PII masking |
-| `PhoneNumber` | `readonly record struct` | `EricksonLopez.ValueObjects` | E.164 international phone number |
-| `Country` | `readonly record struct` | `EricksonLopez.ValueObjects` | ISO 3166-1 alpha-2 country code |
-| `PostalCode` | `readonly record struct` | `EricksonLopez.ValueObjects` | Alphanumeric postal code |
-| `SensitiveDataAttribute` | Attribute | `EricksonLopez.ValueObjects` | PII masking attribute for logs and ToString() |
-| `ValueObjectAttribute` | Attribute | `EricksonLopez.ValueObjects` | Marker attribute activating incremental generators |
-
----
-
-## 2. Fiscal Satellites
-
-### Dominican Republic (`Fiscal.DominicanRepublic`)
-- `Rnc`: 9-digit corporate tax ID (Modulo 11).
-- `Cedula`: 11-digit personal ID (Modulo 10 / Luhn).
-- `Ncf`: Traditional government invoice number.
-- `ElectronicNcf`: e-CF electronic invoice identifier (E31, E32, etc.).
-
-### Chile (`Fiscal.Chile`)
-- `Rut`: National tax ID with check digit 'K' (Modulo 11).
-- `FiscalFolio`: SII electronic document correlative number.
-- `DteTypeCode`: Document type code (Invoice, Receipt, Dispatch Guide).
-
-### Colombia (`Fiscal.Colombia`)
-- `Nit`: Tax identification number with verification digit.
-- `Cufe` / `Cude` / `Cune`: SHA-384 electronic invoice cryptographic signatures.
-
-### Mexico (`Fiscal.Mexico`)
-- `Rfc`: Natural and moral person tax ID with homoclave.
-- `Curp`: Population registry code.
-- `FiscalUuid`: CFDI 4.0 electronic UUID.
-
-### Peru (`Fiscal.Peru`)
-- `Ruc`: SUNAT 11-digit tax number.
-- `CpeIdentifier`: Electronic payment proof series and correlative.
-
-### Argentina (`Fiscal.Argentina`)
-- `Cuit` / `Cuil`: ARCA/AFIP 11-digit tax ID.
-- `Cbu` / `Cvu`: 22-digit banking/virtual account keys.
-- `Cae`: Electronic authorization code.
-
----
-
-## 3. Persistence & Tooling Packages
-- `EricksonLopez.ValueObjects.EntityFrameworkCore`: `ConfigureDomainValueObjects()`, `ValueObjectConverter<T>`.
-- `EricksonLopez.ValueObjects.Dapper`: `DapperValueObjectRegistry.RegisterAll()`.
-- `EricksonLopez.ValueObjects.Serialization.Json`: `ValueObjectJsonConverterFactory`.
-- `EricksonLopez.ValueObjects.Analyzers`: Rules `ELVO001`, `ELVO002`, `ELVO003`.
-- `EricksonLopez.ValueObjects.Generators`: Incremental generator for `[ValueObject]`.
+| Package | Target Framework | Primary Public Contracts |
+|---|---|---|
+| `EricksonLopez.ValueObjects` | `net10.0` | `IValueObject`, `IValueObject<TSelf>`, `ValueObject`, `SingleValueObject<TSelf, TValue>`, `StringValueObject<TSelf>`, `Money`, `CurrencyCode`, `Percentage`, `TaxRate`, `DiscountRate`, `ExchangeRate`, `TripleMoney`, `Range<T>`, `BusinessDate`, `DateRange`, `TimeRange`, `Address`, `ContactInfo`, `FullName`, `Email`, `PhoneNumber`, `Country`, `CountryCode`, `IsoCountry`, `PostalCode`, `MassWeight`, `PhysicalDimensions`, `Barcode`, `RetailScaleBarcodeParser`, `StandardPaymentTerm`, `DateDrivenPaymentTerm`, `PaymentTermSchedule`, `SpanishMoneyInWords`, `CurrencyLiteralProfile`, `SensitiveDataAttribute`, `RegulatoryRuleAttribute`, `ValueObjectAttribute` |
+| `EricksonLopez.ValueObjects.Fiscal.DominicanRepublic` | `net10.0` | `Rnc`, `RncStruct`, `Cedula`, `TaxpayerId`, `Ncf`, `ElectronicNcf`, `EncfStruct`, `NcfType`, `EcfType`, `SecurityCode`, `FiscalPeriod`, `NcfExpirationDate`, `EcfAuthSeed`, `EcfInformationalSubtotal`, `EcfDocumentReference`, `DgiiEcfSeedSigner`, `DgiiNcfValidator`, `DgiiPrevalidador`, `DominicanTaxObligationResolver`, `DgiiWithholdingRate`, `WithholdingRate`, `TaxPenaltyCalculator`, `HolidayCalendarService`, `ProvinceMunicipality`, `Nss`, `CurrencyToWordsConverter` |
+| `EricksonLopez.ValueObjects.Fiscal.Chile` | `net10.0` | `Rut`, `FiscalFolio`, `DteTypeCode`, `DocumentReference`, `TaxRateVat`, `WithholdingRate` |
+| `EricksonLopez.ValueObjects.Fiscal.Colombia` | `net10.0` | `Nit`, `Cufe`, `Cude`, `Cune`, `DaneMunicipalityCode`, `CiiuCode`, `AuthorizationRange`, `RejectionReasonCode`, `TaxTypeCode` |
+| `EricksonLopez.ValueObjects.Fiscal.Mexico` | `net10.0` | `Rfc`, `Curp`, `FiscalUuid`, `IdCcp`, `PedimentoNumber`, `TaxRegimeCode`, `PaymentFormCode`, `CfdiUsageCode` |
+| `EricksonLopez.ValueObjects.Fiscal.Peru` | `net10.0` | `Ruc`, `CpeIdentifier`, `CpeTypeCode`, `AffectationTypeCode`, `DetractionAccount`, `SunatProductCode`, `TaxPeriod`, `UbigeoCode` |
+| `EricksonLopez.ValueObjects.Fiscal.Argentina` | `net10.0` | `Cuit`, `Cuil`, `Cdi`, `Cbu`, `Cvu`, `Cae`, `Caea`, `Cai`, `PointOfSale`, `VoucherNumber`, `VoucherType`, `VoucherLetter`, `VatRate`, `JurisdictionCode` |
+| `EricksonLopez.ValueObjects.EntityFrameworkCore` | `net10.0` | `ConfigureDomainValueObjects()`, `SingleValueObjectValueConverter<TVO, TValue>`, `StringValueObjectValueConverter<TVO>`, `StructValueObjectValueConverter<TVO, TValue>`, `ValueObjectValueComparer<T>`, and 16 built-in strongly-typed converters |
+| `EricksonLopez.ValueObjects.Dapper` | `net10.0` | `ValueObjectTypeHandlers.RegisterAll()`, `ValueObjectTypeHandler`, `SingleValueObjectTypeHandler<TVO, TPrimitive>`, `StringValueObjectTypeHandler<TVO>`, `StructValueObjectTypeHandler<TVO, TPrimitive>`, `CountryCodeTypeHandler`, `MassWeightTypeHandler`, `PhysicalDimensionsTypeHandler` |
+| `EricksonLopez.ValueObjects.Serialization.Json` | `net10.0` | `AddValueObjectConverters()`, `ValueObjectJsonConverterFactory`, `MoneyJsonConverter`, `AddressJsonConverter`, `FullNameJsonConverter`, `ExchangeRateJsonConverter`, `PhysicalDimensionsJsonConverter`, `RangeJsonConverter<T>`, `SingleValueObjectJsonConverter<TSelf, TValue>`, `StringValueObjectJsonConverter<TSelf>`, `StructStringValueObjectJsonConverter<TSelf>` |
+| `EricksonLopez.ValueObjects.DomainPrimitives` | `net10.0` | `ValueObjectDomainPrimitiveExtensions` (`ToDomainPrimitive`, `ToStrongId`, `ToValueObject`, `FromDomainPrimitive`, `FromStrongId`), `DomainPrimitiveErrorExtensions` (`ToError`, `ToPrimitiveError`) |
+| `EricksonLopez.ValueObjects.Testing` | `net10.0` | `MoneyArbitrary`, `PercentageArbitrary`, `RncArbitrary`, `CedulaArbitrary`, `DominicanTaxIdArbitrary`, `TaxIdArbitrary` |
+| `EricksonLopez.ValueObjects.Analyzers` | `netstandard2.0` | `ELVO001` (`ValueObjectConstructorAnalyzer`), `ELVO002` (`ValueObjectFactoryAnalyzer`), `ELVO003` (`ValueObjectImmutabilityAnalyzer`), `ELVO004` (`ValueObjectDefaultInitializationAnalyzer`) |
+| `EricksonLopez.ValueObjects.Generators` | `netstandard2.0` | `ValueObjectIncrementalGenerator` (`[ValueObject]` -> `IParsable<T>`, `ISpanParsable<T>`, `<T>JsonConverter`, `<T>DapperTypeHandler`, `<T>ValueConverter`, explicit conversion operators) |

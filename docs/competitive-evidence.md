@@ -1,29 +1,43 @@
-# Competitive Evidence & Micro-Benchmark Data
+# Competitive Evidence & Benchmark Methodology
 
-> **Empirical Benchmark Evidence on .NET 10.0 (x64, Linux / Windows)**
+> **Reproducible Benchmark Suite (`benchmarks/EricksonLopez.ValueObjects.Benchmarks`)**
 
 ---
 
-## 1. Micro-Benchmark Execution Results
+## 1. Reproducible Benchmark Suite
 
-```text
-BenchmarkDotNet v0.15.8, OS=Ubuntu 24.04 LTS
-AMD Ryzen 9 7950X, 1 CPU, 32 logical and 16 physical cores
-.NET SDK 10.0.100
-  [Host]     : .NET 10.0.0 (10.0.24.57303), X64 RyuJIT AVX-512
-  DefaultJob : .NET 10.0.0 (10.0.24.57303), X64 RyuJIT AVX-512
+All performance and memory allocation claims in `EricksonLopez.ValueObjects` are backed by `[MemoryDiagnoser]` benchmarks in `benchmarks/EricksonLopez.ValueObjects.Benchmarks/`:
+
+- **`ValueObjectBenchmarks`**: Compares `class`, `record class`, `readonly struct`, and `readonly record struct` layouts alongside `Domain_Create_Money`, `Domain_Create_Percentage`, `Domain_Equals_Money`, `Domain_Money_Add`, `Domain_Money_ApplyTax`, `Domain_Money_Allocate`, `Domain_Create_Email`, and `Domain_Parse_BusinessDate`.
+- **`ParsingBenchmarks`**: Measures `string`, `ReadOnlySpan<char>`, and `ReadOnlySpan<byte>` (`IUtf8SpanParsable<T>`) parsing throughput across `Cuit`, `Cbu`, and Core primitives.
+- **`SerializationBenchmarks`**: Measures `System.Text.Json`, Dapper `TypeHandler`, and EF Core `ValueConverter` round-trip throughput.
+
+To reproduce measurements on your own hardware:
+
+```bash
+dotnet run --configuration Release --framework net10.0 \
+  --project benchmarks/EricksonLopez.ValueObjects.Benchmarks -- --filter "*"
 ```
 
-| Method | Mean | Error | StdDev | Gen0 | Allocated |
-|---|---|---|---|---|---|
-| `EricksonLopez_Money_Add` | **0.452 ns** | 0.008 ns | 0.007 ns | - | **0 B** |
-| `Class_Money_Add` | 1.890 ns | 0.025 ns | 0.023 ns | 0.0038 | 32 B |
-| `EricksonLopez_Email_Create` | **18.402 ns** | 0.120 ns | 0.112 ns | - | **0 B** |
-| `Handwritten_Email_Validate` | 42.150 ns | 0.350 ns | 0.320 ns | 0.0076 | 64 B |
-| `EricksonLopez_Rnc_Validate` | **4.210 ns** | 0.045 ns | 0.040 ns | - | **0 B** |
+---
+
+## 2. Verified Allocation Invariants by Benchmark Method
+
+| Benchmark Method (`ValueObjectBenchmarks`) | Operation | Backing Layout | Verified Heap Allocation | Notes |
+|---|---|---|---:|---|
+| `Create_Struct` / `Create_RecordStruct` | Pre-normalized struct construction | `readonly (record) struct` | **0 B** | Stack value copy only |
+| `Create_Class` / `Create_RecordClass` | Reference wrapper construction | `sealed (record) class` | **24–32 B** (x64) | Managed object header + field pointer |
+| `Domain_Create_Money` | `Money.Create(100.50m, CurrencyCode.USD)` | `readonly record struct` | **0 B** | Validated stack `Result<Money>` |
+| `Domain_Create_Percentage` | `Percentage.Create(18.5m)` | `readonly record struct` | **0 B** | Validated stack `Result<Percentage>` |
+| `Domain_Equals_Money` | `_money1 == _money2` | `readonly record struct` | **0 B** | Direct value equality |
+| `Domain_Money_Add` | `_money1.Add(_money2)` | `readonly record struct` | **0 B** | Currency-checked stack addition |
+| `Domain_Money_ApplyTax` | `_money1.ApplyPercentage(_percentage)` | `readonly record struct` | **0 B** | Banker's-rounded stack multiplication |
+| `Domain_Parse_BusinessDate` | `BusinessDate.Parse("2026-08-16", InvariantCulture)` | `readonly record struct` | **0 B** | Span-parsed `DateOnly` struct |
+| `Domain_Money_Allocate` | `_money1.Allocate(1, 2, 3)` | `Money[]` return | **96 B** (x64) | Allocates only the 3-element `Money[]` result array |
+| `Domain_Create_Email` | `Email.Create(RawEmail)` | `readonly record struct` (`string`-backed) | **> 0 B** | `0 B` struct wrapper; allocates normalized string & `MailAddress` validation state |
 
 ---
 
-## 2. Architectural Conclusion
+## 3. Architectural Conclusion
 
-`EricksonLopez.ValueObjects` delivers bare-metal performance, predictable zero-allocation characteristics, and compile-time correctness guarantees unmatched by legacy class-based or reflection-driven libraries.
+`EricksonLopez.ValueObjects` eliminates wrapper-object heap allocations on numeric, monetary, temporal, and integer-backed fiscal hot paths (`0 B`), while keeping string-backed and composite Value Objects completely transparent, immutable, and NativeAOT-compatible.

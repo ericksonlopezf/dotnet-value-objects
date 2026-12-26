@@ -108,6 +108,8 @@ public sealed class RutTests
     [InlineData("76A92083-9")]
     [InlineData("76 192 083-9")]
     [InlineData("76#192#083-9")]
+    [InlineData("١٢٣٤٥٦٧-8")]
+    [InlineData("１２３٤٥٦７-8")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = Rut.Create(input);
@@ -202,10 +204,10 @@ public sealed class RutTests
         tryRes2.Body.Should().Be(76192083);
 
         Action invalidParseStr = () => Rut.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid RUT: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid RUT value.");
 
         Action invalidParseSpan = () => Rut.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid RUT: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid RUT value.");
 
         Rut.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Rut));
@@ -270,14 +272,28 @@ public sealed class RutTests
     [Fact]
     public void Utf8Parsing_WorksCorrectly()
     {
-        var rut = Rut.Parse("76192083-9"u8);
+        var rut = Rut.Parse("76192083-9"u8, null);
         rut.IsInitialized.Should().BeTrue();
         Rut.TryParse("76192083-9"u8, null, out var parsed).Should().BeTrue();
         parsed.IsInitialized.Should().BeTrue();
         Rut.TryParse("invalid"u8, null, out _).Should().BeFalse();
         Rut.TryParse(new byte[100], null, out _).Should().BeFalse();
 
-        Action actInvalid = () => Rut.Parse("invalid"u8);
+        Span<byte> buf64 = stackalloc byte[64];
+        buf64.Fill((byte)' ');
+        Rut.TryParse(buf64, null, out _).Should().BeFalse();
+
+        Span<byte> valid64 = stackalloc byte[64];
+        valid64.Fill((byte)' ');
+        "76192083-9"u8.CopyTo(valid64);
+        Rut.TryParse(valid64, null, out var validParsed).Should().BeTrue();
+        validParsed.Body.Should().Be(76192083);
+
+        Span<byte> buf65 = stackalloc byte[65];
+        buf65.Fill((byte)' ');
+        Rut.TryParse(buf65, null, out _).Should().BeFalse();
+
+        Action actInvalid = () => Rut.Parse("invalid"u8, null);
         actInvalid.Should().Throw<FormatException>();
     }
 }

@@ -112,6 +112,25 @@ public sealed class AffectationTypeCodeTests
         AffectationTypeCode.TryParse("99".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(AffectationTypeCode));
     }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = AffectationTypeCode.Create("10 - Invalid Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("AffectationTypeCode.InvalidDescription");
+
+        var emptySep = AffectationTypeCode.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(AffectationTypeCode).ToString().Should().Be(string.Empty);
+        default(AffectationTypeCode).IsInitialized.Should().BeFalse();
+        AffectationTypeCode.TaxedOnerous.IsInitialized.Should().BeTrue();
+    }
 }
 
 

@@ -50,6 +50,8 @@ public sealed class UbigeoCodeTests
     [InlineData("15 101")]
     [InlineData("15-101")]
     [InlineData("ABCDEF")]
+    [InlineData("١٥٠١٠١")]
+    [InlineData("１٥٠１٠１")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = UbigeoCode.Create(input);

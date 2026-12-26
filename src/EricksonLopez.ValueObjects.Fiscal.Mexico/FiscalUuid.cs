@@ -1,21 +1,22 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using EricksonLopez.Result;
+using EricksonLopez.ValueObjects;
 
 namespace EricksonLopez.ValueObjects.Fiscal.Mexico;
 
-using EricksonLopez.ValueObjects.Attributes;
-
 /// <summary>
 /// Represents a Mexican SAT CFDI Fiscal UUID (Folio Fiscal Timbrado por PAC/SAT, Anexo 20).
-///
-/// <para><b>Structure:</b> Exactly 36 uppercase characters representing a standard RFC 4122 UUID v4:
-/// <c>XXXXXXXX-XXXX-4XXX-YXXX-XXXXXXXXXXXX</c>.</para>
 /// </summary>
+/// <remarks>
+/// <para>Structure: exactly 36 canonical hyphenated hexadecimal characters (<c>XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX</c>).</para>
+/// </remarks>
 [RegulatoryRule("DOC.SEQ.004")]
 [ValueObject]
-public readonly record struct FiscalUuid : ISpanParsable<FiscalUuid>, IComparable<FiscalUuid>
+public readonly record struct FiscalUuid : IValueObject<FiscalUuid>, ISpanParsable<FiscalUuid>, IComparable<FiscalUuid>, IComparable
 {
+    private const int MaxRawInputLength = 128;
+
     private readonly Guid _value;
 
     private FiscalUuid(Guid value) => _value = value;
@@ -47,9 +48,9 @@ public readonly record struct FiscalUuid : ISpanParsable<FiscalUuid>, IComparabl
     }
 
     /// <summary>
-    /// Creates a validated <see cref="FiscalUuid"/> from a 36-character UUID string.
+    /// Creates a validated <see cref="FiscalUuid"/> from a 36-character hyphenated UUID string.
     /// </summary>
-    /// <param name="value">A string containing the UUID in standard RFC 4122 format.</param>
+    /// <param name="value">A string containing the UUID in standard 36-character hyphenated RFC 4122 format.</param>
     /// <returns>A <see cref="Result{FiscalUuid}"/> containing the validated instance or a domain validation error.</returns>
     public static Result<FiscalUuid> Create(string? value) =>
         Create(value.AsSpan());
@@ -57,31 +58,64 @@ public readonly record struct FiscalUuid : ISpanParsable<FiscalUuid>, IComparabl
     /// <summary>
     /// Creates a validated <see cref="FiscalUuid"/> from a character span.
     /// </summary>
-    /// <param name="input">A character span containing the UUID in standard RFC 4122 format.</param>
+    /// <param name="input">A character span containing the UUID in standard 36-character hyphenated RFC 4122 format.</param>
     /// <returns>A <see cref="Result{FiscalUuid}"/> containing the validated instance or a domain validation error.</returns>
     public static Result<FiscalUuid> Create(ReadOnlySpan<char> input)
     {
-        ReadOnlySpan<char> trimmed = input.Trim();
-        if (!Guid.TryParse(trimmed, out Guid parsedGuid))
+        if (input.Length > MaxRawInputLength)
         {
             return Result<FiscalUuid>.Failure(Error.Validation(
-                "FiscalUuid.InvalidFormat", "The Fiscal Folio must be a valid UUID in standard format (e.g. XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)."));
+                "FiscalUuid.InvalidFormat", "The Fiscal Folio must be a valid 36-character hyphenated UUID (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)."));
+        }
+
+        ReadOnlySpan<char> trimmed = input.Trim();
+        if (trimmed.Length != 36 || !Guid.TryParseExact(trimmed, "D", out Guid parsedGuid))
+        {
+            return Result<FiscalUuid>.Failure(Error.Validation(
+                "FiscalUuid.InvalidFormat", "The Fiscal Folio must be a valid 36-character hyphenated UUID (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)."));
         }
 
         return Create(parsedGuid);
     }
 
     /// <summary>
-    /// Formats the Fiscal UUID in canonical uppercase format.
+    /// Gets the Fiscal UUID formatted in canonical 36-character uppercase format, or <see cref="string.Empty"/> when uninitialized.
     /// </summary>
-    public string Formatted => _value.ToString().ToUpperInvariant();
-
+    public string Formatted => IsInitialized
+        ? string.Create(36, _value, static (span, guid) =>
+        {
+            Span<char> lower = stackalloc char[36];
+            guid.TryFormat(lower, out _, "D");
+            for (int i = 0; i < 36; i++)
+            {
+                span[i] = char.ToUpperInvariant(lower[i]);
+            }
+        })
+        : string.Empty;
 
     /// <inheritdoc/>
     public override string ToString() => Formatted;
 
     /// <inheritdoc/>
     public int CompareTo(FiscalUuid other) => _value.CompareTo(other._value);
+
+    /// <summary>
+    /// Compares this instance with a specified object and returns an indication of their relative sort order.
+    /// </summary>
+    /// <param name="obj">An object to compare, or <see langword="null"/>.</param>
+    /// <returns>A signed integer indicating the relative order of this instance and <paramref name="obj"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="FiscalUuid"/>.</exception>
+    public int CompareTo(object? obj)
+    {
+        if (obj is null)
+        {
+            return 1;
+        }
+
+        return obj is FiscalUuid other
+            ? CompareTo(other)
+            : throw new ArgumentException("Object must be of type FiscalUuid.", nameof(obj));
+    }
 
     /// <summary>
     /// Determines whether the left <see cref="FiscalUuid"/> is less than the right <see cref="FiscalUuid"/>.
@@ -115,15 +149,40 @@ public readonly record struct FiscalUuid : ISpanParsable<FiscalUuid>, IComparabl
     /// <returns><see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>; otherwise, <see langword="false"/>.</returns>
     public static bool operator >=(FiscalUuid left, FiscalUuid right) => left.CompareTo(right) >= 0;
 
-    /// <inheritdoc/>
-    public static FiscalUuid Parse(string s, IFormatProvider? provider = null) =>
-        TryParse(s.AsSpan(), provider, out var res) ? res : throw new FormatException($"Invalid FiscalUuid: '{s}'.");
+    /// <summary>
+    /// Parses a string into a validated <see cref="FiscalUuid"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="FiscalUuid"/> instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a valid non-empty 36-character fiscal UUID.</exception>
+    public static FiscalUuid Parse(string s, IFormatProvider? provider = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return Parse(s.AsSpan(), provider);
+    }
 
-    /// <inheritdoc/>
-    public static FiscalUuid Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null) =>
-        TryParse(s, provider, out var res) ? res : throw new FormatException($"Invalid FiscalUuid: '{s.ToString()}'.");
+    /// <summary>
+    /// Parses a character span into a validated <see cref="FiscalUuid"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="FiscalUuid"/> instance.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a valid non-empty 36-character fiscal UUID.</exception>
+    public static FiscalUuid Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
+    {
+        var res = Create(s);
+        return res.IsSuccess ? res.Value : throw new FormatException(res.Error.Description);
+    }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Attempts to parse a character span into a <see cref="FiscalUuid"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="FiscalUuid"/> if parsing succeeded; otherwise, <c>default</c>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out FiscalUuid result)
     {
         var res = Create(s);
@@ -131,10 +190,13 @@ public readonly record struct FiscalUuid : ISpanParsable<FiscalUuid>, IComparabl
         return res.IsSuccess;
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Attempts to parse a string into a <see cref="FiscalUuid"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="FiscalUuid"/> if parsing succeeded; otherwise, <c>default</c>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
     public static bool TryParse(string? s, IFormatProvider? provider, out FiscalUuid result) =>
         TryParse(s.AsSpan(), provider, out result);
 }
-
-
-

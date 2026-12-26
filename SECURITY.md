@@ -6,8 +6,9 @@ Security updates and patches are provided for the following versions:
 
 | Version | Supported | Target Runtime | Notes |
 |:---|:---:|:---|:---|
-| **2.0.x** | :white_check_mark: | .NET 8.0, 9.0, 10.0 | Current active production release |
-| **1.0.x** | :x: | .NET 8.0, 9.0, 10.0 | Deprecated release — upgrade to v2.0.0 |
+| **3.0.x** | :white_check_mark: | .NET 10.0 LTS (Roslyn tooling: .NET Standard 2.0) | Next major release line (unreleased candidate) |
+| **2.0.x** | :white_check_mark: | .NET 8.0, 9.0, 10.0 | Current stable NuGet.org release — upgrade to v3.0.x when released |
+| **1.0.x** | :x: | .NET 8.0, 9.0, 10.0 | Deprecated release — upgrade to v2.0.x / v3.0.x |
 | **< 1.0.0** | :x: | — | Pre-release versions not supported |
 
 ---
@@ -35,16 +36,18 @@ We take the security of `EricksonLopez.ValueObjects` seriously. If you discover 
 To ensure maximum supply chain integrity:
 
 1. **Deterministic Builds**: Enabled via `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>` in CI/CD.
-2. **Source Link & Debug Symbols**: All packages embed untracked sources and include portable symbol packages (`.snupkg`) via SourceLink.
-3. **Central Package Management (CPM)**: Dependencies are strictly pinned and managed centrally in `Directory.Packages.props` with `<CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>`.
-4. **Zero Warnings Enforcement**: Compiled with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` and `.NET Analyzers (AnalysisLevel=latest-recommended)`.
+2. **Source Link & Debug Symbols**: All runtime packages embed untracked sources and include portable symbol packages (`.snupkg`) via SourceLink.
+3. **Central Package Management (CPM) & Active NuGetAudit**: Dependencies are strictly pinned in `Directory.Packages.props` with `<CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>` and `<NuGetAudit>true</NuGetAudit>` (`NuGetAuditMode=all`, `NuGetAuditLevel=low`, zero `NU1901`–`NU1904` suppressions).
+4. **Zero Warnings & Strong Naming Enforcement**: Compiled with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `.NET Analyzers (AnalysisLevel=10.0-recommended)`, and fail-closed Strong Name verification during release packaging.
 
 ---
 
 ## Known Security Boundaries & Invariants
 
-1. **Sensitive Data Protection (PII Defense)**:
-   - Types containing Personally Identifiable Information (PII) or credentials (such as `PasswordHash`, `NationalId`, `PassportNumber`, `Cedula`, `Rnc`, `Cuit`, `Rut`) are decorated with `[SensitiveData]` and `[DebuggerDisplay]`.
-   - `ToString()` automatically redacts the sensitive value (e.g. `******` or masked digits) to prevent accidental leakage into telemetry, log aggregators, and debugger visualizers.
-2. **Fail-Closed Domain Validation**:
-   - Value Objects enforce private constructors and static `Create` factories returning `Result<T>`. An unvalidated or malformed instance cannot be instantiated, preventing bypass attacks at runtime.
+1. **Two-Tier Sensitive Data Protection (PII & Secret Defense — ADR-013)**:
+   - **Non-Parsable Secrets & Identity Credentials** (`PasswordHash`, `HmacSha256Hash`, `LicenseKey`, `NationalId`, `PassportNumber`, `EcfAuthSeed`): `ToString()` and `[DebuggerDisplay]` always emit a constant redaction mask (e.g., `***HASHED***`, `***HMAC***`, `***`) and cryptographic hash/key types enforce constant-time `Equals` and `CompareTo`.
+   - **Parsable Contact, Fiscal & Banking Identifiers** (`Email`, `PhoneNumber`, `Rnc`, `RncStruct`, `Cedula`, `TaxpayerId`, `Nss`, `Cuit`, `Cuil`, `Cdi`, `Cbu`, `Cvu`, `Rut`, `Nit`, `Rfc`, `Curp`, `Ruc`, `DetractionAccount`): Decorated with `[SensitiveData]` and `[DebuggerDisplay("{ToMaskedString(),nq}")]` so IDE debuggers redact by default, while `ToString()` returns the canonical normalized representation required for `IParsable<T>` round-trip fidelity. Use `vo.ToMaskedString()` or `$"{vo:M}"` whenever writing to application logs or telemetry, and note that validation failure messages (`Error.Description` / `FormatException`) never echo raw rejected inputs.
+2. **Fail-Closed Domain Validation & Input Bounds**:
+   - Value Objects enforce private constructors, static `Create` factories returning `Result<T>`, pre-allocation span length caps against Large Object Heap (LOH) exhaustion, malformed UTF-16 surrogate rejection prior to Unicode `FormC` normalization, strict ASCII digit enforcement in checksums, and explicit `<= 250 ms` regex timeouts.
+3. **Contextual Output Encoding Boundary**:
+   - Domain validity guarantees structural and business invariant compliance; it is **not** a substitute for parameterized SQL queries, contextual HTML/JavaScript output encoding, or authorization checks at trust boundaries.

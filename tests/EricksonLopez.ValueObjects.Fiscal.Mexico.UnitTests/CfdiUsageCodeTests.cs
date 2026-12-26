@@ -2,9 +2,8 @@
 using System;
 using System.Globalization;
 using AwesomeAssertions;
-using EricksonLopez.Result;
+using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.Fiscal.Mexico;
-using EricksonLopez.ValueObjects.UnitTests;
 using Xunit;
 
 namespace EricksonLopez.ValueObjects.Fiscal.Mexico.UnitTests;
@@ -24,6 +23,7 @@ public sealed class CfdiUsageCodeTests
         var result = CfdiUsageCode.Create(input);
 
         result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeAssignableTo<IValueObject<CfdiUsageCode>>();
         result.Value.Code.Should().Be(input.Trim());
         result.Value.Description.Should().Be(expectedDescription);
         result.Value.ToString().Should().Be($"{input.Trim()} - {expectedDescription}");
@@ -44,6 +44,12 @@ public sealed class CfdiUsageCodeTests
     [InlineData("G0")]
     [InlineData("G0422")]
     [InlineData("---")]
+    [InlineData("9999")]
+    [InlineData("999")]
+    [InlineData("XXX")]
+    [InlineData("G00")]
+    [InlineData("CP00")]
+    [InlineData("G0A")]
     [InlineData("invalid")]
     [InlineData("")]
     [InlineData("   ")]
@@ -56,25 +62,41 @@ public sealed class CfdiUsageCodeTests
         result.Error.Code.Should().StartWith("CfdiUsageCode.Invalid");
     }
 
+    [Fact]
+    public void Create_OversizedOrControlDescription_ReturnsError()
+    {
+        CfdiUsageCode.Create("I01 - " + new string('X', 200)).Error.Code.Should().Be("CfdiUsageCode.InvalidLength");
+        CfdiUsageCode.Create("I01 - ").Error.Code.Should().Be("CfdiUsageCode.InvalidDescription");
+        CfdiUsageCode.Create("I01 - Bad\0Desc").Error.Code.Should().Be("CfdiUsageCode.InvalidDescription");
+        CfdiUsageCode.Create("I01 - Bad\uD800Desc").Error.Code.Should().Be("CfdiUsageCode.InvalidDescription");
+    }
+
     [Theory]
     [InlineData("G04")]
-    [InlineData("XXX")]
+    [InlineData("I01")]
     [InlineData("D04")]
-    public void Create_UnknownButValidFormatCode_ReturnsDynamicCatalog(string input)
+    public void Create_UnknownButValidFormatCode_ReturnsDynamicCatalog_WithCodeBasedEquality(string input)
     {
-        var result = CfdiUsageCode.Create(input);
+        var bare = CfdiUsageCode.Create(input).Value;
+        var withDesc = CfdiUsageCode.Create($"{input} - Custom Description").Value;
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Code.Should().Be(input);
-        result.Value.Description.Should().Be("Uso CFDI (Catálogo Dinámico)");
+        bare.Code.Should().Be(input);
+        bare.Description.Should().Be("CFDI Usage (Dynamic Catalog)");
+        withDesc.Description.Should().Be("Custom Description");
+
+        (bare == withDesc).Should().BeTrue();
+        bare.Equals(withDesc).Should().BeTrue();
+        bare.GetHashCode().Should().Be(withDesc.GetHashCode());
+        bare.CompareTo(withDesc).Should().Be(0);
     }
 
     [Fact]
-    public void CfdiUsageCode_DefaultState_ComparisonOperators()
+    public void CfdiUsageCode_DefaultState_ComparisonOperatorsAndNonGenericComparable()
     {
         var u1 = CfdiUsageCode.GoodsAcquisition;
         var u2 = CfdiUsageCode.GeneralExpenses;
         var u1Clone = CfdiUsageCode.Create("G01").Value;
+        CfdiUsageCode def = default;
 
         (u1 < u2).Should().BeTrue();
         (u1 <= u2).Should().BeTrue();
@@ -88,6 +110,17 @@ public sealed class CfdiUsageCodeTests
         u1.CompareTo(u2).Should().BeNegative();
         u2.CompareTo(u1).Should().BePositive();
         u1.CompareTo(u1Clone).Should().Be(0);
+
+        def.CompareTo(default).Should().Be(0);
+        def.Equals(default).Should().BeTrue();
+        def.GetHashCode().Should().Be(0);
+        def.CompareTo(u1).Should().BeNegative();
+        u1.CompareTo(def).Should().BePositive();
+
+        ((IComparable)u1).CompareTo(null).Should().Be(1);
+        ((IComparable)u1).CompareTo(u2).Should().BeNegative();
+        Action wrongType = () => ((IComparable)u1).CompareTo(123);
+        wrongType.Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -105,11 +138,16 @@ public sealed class CfdiUsageCodeTests
         CfdiUsageCode.TryParse("G01".AsSpan(), null, out var tryRes2).Should().BeTrue();
         tryRes2.Code.Should().Be("G01");
 
-        Action invalidParseStr = () => CfdiUsageCode.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CfdiUsageCode: 'invalid'.");
+        Action nullParse = () => CfdiUsageCode.Parse(null!, CultureInfo.InvariantCulture);
+        nullParse.Should().Throw<ArgumentNullException>();
 
-        Action invalidParseSpan = () => CfdiUsageCode.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CfdiUsageCode: 'invalid'.");
+        Action invalidParseStr = () => CfdiUsageCode.Parse("secret-usage", CultureInfo.InvariantCulture);
+        invalidParseStr.Should().Throw<FormatException>()
+            .Which.Message.Should().NotContain("secret-usage");
+
+        Action invalidParseSpan = () => CfdiUsageCode.Parse("secret-usage".AsSpan(), CultureInfo.InvariantCulture);
+        invalidParseSpan.Should().Throw<FormatException>()
+            .Which.Message.Should().NotContain("secret-usage");
 
         CfdiUsageCode.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(CfdiUsageCode));
@@ -120,8 +158,52 @@ public sealed class CfdiUsageCodeTests
         CfdiUsageCode.TryParse("invalid".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(CfdiUsageCode));
     }
+
+    [Theory]
+    [InlineData("g01", "G01")]
+    [InlineData("g02", "G02")]
+    [InlineData("g03", "G03")]
+    [InlineData("cp01", "CP01")]
+    [InlineData("cn01", "CN01")]
+    [InlineData("s01", "S01")]
+    [InlineData("g01 - Adquisición de mercancías", "G01")]
+    [InlineData("d01", "D01")]
+    public void CfdiUsageCode_CaseNormalization_WorksCorrectly(string input, string expectedCode)
+    {
+        var parsed = CfdiUsageCode.Parse(input, CultureInfo.InvariantCulture);
+        parsed.Code.Should().Be(expectedCode);
+    }
+
+    [Fact]
+    public void CfdiUsageCode_CanonicalRoundTrip_PreservesInstance()
+    {
+        var original = CfdiUsageCode.GoodsAcquisition;
+        var canonical = original.ToString();
+        canonical.Should().Be("G01 - Adquisición de mercancías");
+
+        var parsed = CfdiUsageCode.Parse(canonical, CultureInfo.InvariantCulture);
+        parsed.Should().Be(original);
+    }
+
+    [Fact]
+    public void CfdiUsageCode_MismatchedDescription_ThrowsFormatException()
+    {
+        Action act = () => CfdiUsageCode.Parse("G01 - Wrong Description", CultureInfo.InvariantCulture);
+        act.Should().Throw<FormatException>();
+
+        var res = CfdiUsageCode.Create("G01 - Wrong Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("CfdiUsageCode.InvalidDescription");
+        res.Error.Description.Should().NotContain("Wrong Description");
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(CfdiUsageCode).Code.Should().Be(string.Empty);
+        default(CfdiUsageCode).Description.Should().Be(string.Empty);
+        default(CfdiUsageCode).ToString().Should().Be(string.Empty);
+        default(CfdiUsageCode).IsInitialized.Should().BeFalse();
+        CfdiUsageCode.GoodsAcquisition.IsInitialized.Should().BeTrue();
+    }
 }
-
-
-
-

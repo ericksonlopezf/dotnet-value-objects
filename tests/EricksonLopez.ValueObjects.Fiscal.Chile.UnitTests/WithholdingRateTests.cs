@@ -162,6 +162,14 @@ public sealed class WithholdingRateTests
         WithholdingRate.TryParse("18%".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(WithholdingRate));
     }
+
+    [Fact]
+    public void IsInitialized_BehavesCorrectly()
+    {
+        var rate = WithholdingRate.Create(13.75m).Value;
+        rate.IsInitialized.Should().BeTrue();
+        default(WithholdingRate).IsInitialized.Should().BeFalse();
+    }
 }
 
 

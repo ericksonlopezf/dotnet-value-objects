@@ -5,25 +5,19 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a structured document number — the <b>primary identity</b> of a business document.
-/// This is the number printed on the document itself (e.g., the invoice number, purchase order number).
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–60 chars, uppercase alphanumeric with
-/// <c>. _ / -</c> separators.</para>
-/// <para><b>Used by:</b> E-Invoicing, ERP, Inventory, Manufacturing, Financial, Audit</para>
-///
-/// <para><b>When to use DocumentNumber vs ReferenceNumber vs ExternalReference:</b></para>
-/// <list type="bullet">
-///   <item><b>DocumentNumber</b>: The document's OWN identifier. E.g., invoice <c>FAC-2026-0001</c>,
-///   purchase order <c>OC-2026-0042</c>, NCF sequence <c>B0100000001</c>.</item>
-///   <item><b>ReferenceNumber</b>: A POINTER to another document or operation within the organization.
-///   E.g., "this payment references invoice <c>FAC-2026-0001</c>", bank transfer <c>REF-987654</c>,
-///   check number <c>CHK-001234</c>.</item>
-///   <item><b>ExternalReference</b>: An identifier from a THIRD PARTY that the organization does not control.
-///   E.g., supplier invoice number, DGII authorization code, bank transaction ID.</item>
-/// </list>
+/// Represents a structured document number serving as the primary identity of a business document
+/// (for example, an invoice number or purchase order number), normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 1–60 characters, uppercase alphanumeric with <c>. _ / -</c> separators.</para>
+/// <para>Selection guidance across identifier types:
+/// <list type="bullet">
+///   <item><c>DocumentNumber</c>: the document's own identifier (such as invoice <c>FAC-2026-0001</c>, purchase order <c>OC-2026-0042</c>, or NCF sequence <c>B0100000001</c>).</item>
+///   <item><c>ReferenceNumber</c>: an internal pointer to another document or operation (such as a payment reference <c>REF-987654</c> or check number <c>CHK-001234</c>).</item>
+///   <item><c>ExternalReference</c>: an external third-party identifier not controlled by the organization (such as a supplier invoice number or bank transaction ID).</item>
+/// </list>
+/// </para>
+/// </remarks>
 public sealed record DocumentNumber : StringValueObject<DocumentNumber>
 {
     private DocumentNumber(string value) : base(value) { }

@@ -40,6 +40,20 @@ public sealed class NoteTests
         res.Error.Code.Should().Be("Note.ControlCharacters");
     }
 
+    [Theory]
+    [InlineData("Safe\u202Ecod.exe")]
+    [InlineData("Zero\u200BWidth")]
+    [InlineData("Format\u200CJoiner")]
+    [InlineData("Unassigned\u0378Char")]
+    [InlineData("Unassigned\u088FChar")]
+    public void Note_InvisibleUnicode_ReturnsControlCharactersFailure(string input)
+    {
+        var res = Note.Create(input);
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("Note.ControlCharacters");
+    }
+
+
     [Fact]
     public void Note_TooLong_Fails()
     {

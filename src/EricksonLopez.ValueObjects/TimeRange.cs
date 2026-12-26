@@ -93,6 +93,11 @@ public readonly record struct TimeRange : IValueObject<TimeRange>, IComparable<T
     /// <returns><see langword="true"/> if the time falls within the range; otherwise, <see langword="false"/>.</returns>
     public bool Contains(TimeOnly time)
     {
+        if (!IsInitialized)
+        {
+            return false;
+        }
+
         return CrossesMidnight
             ? time >= Start || time < End
             : time >= Start && time < End;
@@ -105,6 +110,11 @@ public readonly record struct TimeRange : IValueObject<TimeRange>, IComparable<T
     /// <returns><see langword="true"/> if the ranges overlap; otherwise, <see langword="false"/>.</returns>
     public bool Overlaps(TimeRange other)
     {
+        if (!IsInitialized || !other.IsInitialized)
+        {
+            return false;
+        }
+
         if (CrossesMidnight && other.CrossesMidnight)
         {
             return true;
@@ -133,37 +143,70 @@ public readonly record struct TimeRange : IValueObject<TimeRange>, IComparable<T
     /// <returns>A value indicating the relative order of the time ranges being compared.</returns>
     public int CompareTo(TimeRange other)
     {
+        if (!IsInitialized)
+        {
+            return other.IsInitialized ? -1 : 0;
+        }
+
+        if (!other.IsInitialized)
+        {
+            return 1;
+        }
+
         int startComparison = Start.CompareTo(other.Start);
-        return startComparison != 0 ? startComparison : End.CompareTo(other.End);
+        if (startComparison != 0)
+        {
+            return startComparison;
+        }
+
+        int midnightComparison = CrossesMidnight.CompareTo(other.CrossesMidnight);
+        return midnightComparison != 0 ? midnightComparison : End.CompareTo(other.End);
     }
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="TimeRange"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="TimeRange"/>.</exception>
     public int CompareTo(object? obj) =>
-        obj is TimeRange other ? CompareTo(other) : throw new ArgumentException("Object is not a TimeRange", nameof(obj));
+        obj is null
+            ? 1
+            : obj is TimeRange other
+                ? CompareTo(other)
+                : throw new ArgumentException("Object is not a TimeRange", nameof(obj));
 
     /// <summary>
     /// Determines whether the left time range is earlier than the right time range.
     /// </summary>
+    /// <param name="left">The first time range to compare.</param>
+    /// <param name="right">The second time range to compare.</param>
+    /// <returns><see langword="true"/> if <paramref name="left"/> is earlier than <paramref name="right"/>; otherwise, <see langword="false"/>.</returns>
     public static bool operator <(TimeRange left, TimeRange right) => left.CompareTo(right) < 0;
 
     /// <summary>
     /// Determines whether the left time range is earlier than or equal to the right time range.
     /// </summary>
+    /// <param name="left">The first time range to compare.</param>
+    /// <param name="right">The second time range to compare.</param>
+    /// <returns><see langword="true"/> if <paramref name="left"/> is earlier than or equal to <paramref name="right"/>; otherwise, <see langword="false"/>.</returns>
     public static bool operator <=(TimeRange left, TimeRange right) => left.CompareTo(right) <= 0;
 
     /// <summary>
     /// Determines whether the left time range is later than the right time range.
     /// </summary>
+    /// <param name="left">The first time range to compare.</param>
+    /// <param name="right">The second time range to compare.</param>
+    /// <returns><see langword="true"/> if <paramref name="left"/> is later than <paramref name="right"/>; otherwise, <see langword="false"/>.</returns>
     public static bool operator >(TimeRange left, TimeRange right) => left.CompareTo(right) > 0;
 
     /// <summary>
     /// Determines whether the left time range is later than or equal to the right time range.
     /// </summary>
+    /// <param name="left">The first time range to compare.</param>
+    /// <param name="right">The second time range to compare.</param>
+    /// <returns><see langword="true"/> if <paramref name="left"/> is later than or equal to <paramref name="right"/>; otherwise, <see langword="false"/>.</returns>
     public static bool operator >=(TimeRange left, TimeRange right) => left.CompareTo(right) >= 0;
 
     /// <inheritdoc/>
-    public override string ToString() => $"[{Start:HH:mm:ss} .. {End:HH:mm:ss}]";
+    public override string ToString() =>
+        IsInitialized ? $"[{Start:HH:mm:ss} .. {End:HH:mm:ss}]" : string.Empty;
 
     /// <summary>
     /// Parses a string into a <see cref="TimeRange"/>.
@@ -171,9 +214,13 @@ public readonly record struct TimeRange : IValueObject<TimeRange>, IComparable<T
     /// <param name="s">The string to parse (e.g. <c>"[08:00:00 .. 17:00:00]"</c> or <c>"22:00:00..06:00:00"</c>).</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="TimeRange"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid format</exception>
-    public static TimeRange Parse(string s, IFormatProvider? provider = null) =>
-        TryParse(s.AsSpan(), provider, out var res) ? res : throw new FormatException($"Invalid TimeRange: '{s}'.");
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid format.</exception>
+    public static TimeRange Parse(string s, IFormatProvider? provider = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return TryParse(s.AsSpan(), provider, out var res) ? res : throw new FormatException($"Invalid TimeRange: '{s}'.");
+    }
 
     /// <summary>
     /// Parses a span of characters into a <see cref="TimeRange"/>.
@@ -181,6 +228,7 @@ public readonly record struct TimeRange : IValueObject<TimeRange>, IComparable<T
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="TimeRange"/>.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid format.</exception>
     public static TimeRange Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null) =>
         TryParse(s, provider, out var res) ? res : throw new FormatException($"Invalid TimeRange: '{s.ToString()}'.");
 
@@ -204,7 +252,7 @@ public readonly record struct TimeRange : IValueObject<TimeRange>, IComparable<T
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out TimeRange result)
     {
         ReadOnlySpan<char> trimmed = s.Trim();
-        if (trimmed.StartsWith("[", StringComparison.Ordinal) && trimmed.EndsWith("]", StringComparison.Ordinal))
+        if (trimmed.Length >= 2 && trimmed[0] == '[' && trimmed[^1] == ']')
         {
             trimmed = trimmed[1..^1].Trim();
         }
@@ -226,21 +274,57 @@ public readonly record struct TimeRange : IValueObject<TimeRange>, IComparable<T
         ReadOnlySpan<char> startSpan = trimmed[..separatorIndex].Trim();
         ReadOnlySpan<char> endSpan = trimmed[(separatorIndex + separatorLen)..].Trim();
 
-        if (!TimeOnly.TryParse(startSpan, provider, DateTimeStyles.None, out var start) ||
-            !TimeOnly.TryParse(endSpan, provider, DateTimeStyles.None, out var end))
+        IFormatProvider effectiveProvider = provider ?? CultureInfo.InvariantCulture;
+        bool useFastInvariant = ReferenceEquals(effectiveProvider, CultureInfo.InvariantCulture);
+
+        if (!(useFastInvariant && TryParseInvariantFast(startSpan, out var start)) &&
+            !TimeOnly.TryParse(startSpan, effectiveProvider, DateTimeStyles.None, out start))
         {
             result = default;
             return false;
         }
 
-        var res = Create(start, end, allowOvernight: true);
-        if (res.IsSuccess)
+        if (!(useFastInvariant && TryParseInvariantFast(endSpan, out var end)) &&
+            !TimeOnly.TryParse(endSpan, effectiveProvider, DateTimeStyles.None, out end))
         {
-            result = res.Value;
-            return true;
+            result = default;
+            return false;
         }
 
-        result = default;
+        if (start == end)
+        {
+            result = default;
+            return false;
+        }
+
+        result = new TimeRange(start, end, crossesMidnight: start > end);
+        return true;
+    }
+
+    internal static bool TryParseInvariantFast(ReadOnlySpan<char> span, out TimeOnly time)
+    {
+        if (span.Length == 8 && span[2] == ':' && span[5] == ':')
+        {
+            uint h0 = (uint)(span[0] - '0');
+            uint h1 = (uint)(span[1] - '0');
+            uint m0 = (uint)(span[3] - '0');
+            uint m1 = (uint)(span[4] - '0');
+            uint s0 = (uint)(span[6] - '0');
+            uint s1 = (uint)(span[7] - '0');
+            if (h0 <= 9 && h1 <= 9 && m0 <= 9 && m1 <= 9 && s0 <= 9 && s1 <= 9)
+            {
+                uint hour = (h0 * 10) + h1;
+                uint minute = (m0 * 10) + m1;
+                uint second = (s0 * 10) + s1;
+                if (hour < 24 && minute < 60 && second < 60)
+                {
+                    time = new TimeOnly((int)hour, (int)minute, (int)second);
+                    return true;
+                }
+            }
+        }
+
+        time = default;
         return false;
     }
 }

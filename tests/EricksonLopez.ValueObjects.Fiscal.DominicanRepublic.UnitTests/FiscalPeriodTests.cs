@@ -144,6 +144,52 @@ public sealed class FiscalPeriodTests
         invalidObj.Should().Throw<ArgumentException>()
             .WithMessage("*Object is not a FiscalPeriod*");
     }
+
+    [Fact]
+    public void DefaultFiscalPeriod_DoesNotThrow_AndReturnsDefaultValues()
+    {
+        var period = default(FiscalPeriod);
+        period.IsInitialized.Should().BeFalse();
+        period.Year.Should().Be(0);
+        period.Month.Should().Be(0);
+        period.Start.Should().Be(default(DateOnly));
+        period.End.Should().Be(default(DateOnly));
+        period.FilingDeadline.Should().Be(default(DateOnly));
+        period.ToString().Should().Be(string.Empty);
+    }
+
+    [Fact]
+    public void Parse_And_TryParse_SucceedsAndFailsCorrectly()
+    {
+        var p1 = FiscalPeriod.Parse("202612", System.Globalization.CultureInfo.InvariantCulture);
+        p1.Year.Should().Be(2026);
+        p1.Month.Should().Be(12);
+
+        var p2 = FiscalPeriod.Parse("202612".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        p2.Year.Should().Be(2026);
+        p2.Month.Should().Be(12);
+
+        FiscalPeriod.TryParse("202612", null, out var try1).Should().BeTrue();
+        try1.Year.Should().Be(2026);
+
+        FiscalPeriod.TryParse("202612".AsSpan(), null, out var try2).Should().BeTrue();
+        try2.Year.Should().Be(2026);
+
+        Action act1 = () => FiscalPeriod.Parse("invalid", System.Globalization.CultureInfo.InvariantCulture);
+        act1.Should().Throw<FormatException>();
+
+        Action act2 = () => FiscalPeriod.Parse("invalid".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        act2.Should().Throw<FormatException>();
+
+        FiscalPeriod.TryParse("invalid", null, out var fail1).Should().BeFalse();
+        fail1.Should().Be(default(FiscalPeriod));
+
+        FiscalPeriod.TryParse((string?)null, null, out var failNull).Should().BeFalse();
+        failNull.Should().Be(default(FiscalPeriod));
+
+        FiscalPeriod.TryParse("invalid".AsSpan(), null, out var fail2).Should().BeFalse();
+        fail2.Should().Be(default(FiscalPeriod));
+    }
 }
 
 

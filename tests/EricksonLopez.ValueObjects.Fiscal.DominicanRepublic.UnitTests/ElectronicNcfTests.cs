@@ -41,7 +41,7 @@ public sealed class ElectronicNcfTests
         var ecfWithSec = ecf.WithSecurityCode(secCode);
 
         ecfWithSec.SecurityCode.Should().NotBeNull();
-        ecfWithSec.SecurityCode!.Value.Should().Be("AB12CD");
+        ecfWithSec.SecurityCode!.Value.Value.Should().Be("AB12CD");
 
         var ecfDirectSec = ElectronicNcf.Create(EcfType.ElectronicCreditFiscal, 100L, secCode).Value;
         ecfDirectSec.SecurityCode.Should().Be(secCode);
@@ -49,8 +49,8 @@ public sealed class ElectronicNcfTests
         var ecfFromStringWithSec = ElectronicNcf.Create("E310000000001", secCode).Value;
         ecfFromStringWithSec.SecurityCode.Should().Be(secCode);
 
-        Action nullSec = () => ecf.WithSecurityCode(null!);
-        nullSec.Should().Throw<ArgumentNullException>();
+        Action emptySec = () => ecf.WithSecurityCode(default);
+        emptySec.Should().Throw<ArgumentException>();
     }
 
     [Theory]

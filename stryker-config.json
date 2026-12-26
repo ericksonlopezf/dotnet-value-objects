@@ -26,6 +26,7 @@
       "ConfigureAwait",
       "Dispose"
     ],
-    "concurrency": 2
+    "concurrency": 2,
+    "test-runner": "mtp"
   }
 }

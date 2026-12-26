@@ -51,10 +51,7 @@ public sealed class QuantityTests
         ((IComparable)q1).CompareTo((object)q1).Should().Be(0);
         ((IComparable)q2).CompareTo((object)q1).Should().BeNegative();
 
-        Action nullObj = () => ((IComparable)q1).CompareTo(null);
-        nullObj.Should().Throw<ArgumentException>()
-            .WithMessage("Object is not a Quantity*")
-            .WithParameterName("obj");
+        ((IComparable)q1).CompareTo(null).Should().BePositive();
     }
 
     [Fact]

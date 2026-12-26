@@ -276,6 +276,9 @@ public sealed class MoneyTests
         Action invalidRatio = () => money.Allocate(0, 1);
         invalidRatio.Should().Throw<ArgumentException>()
             .WithMessage("*Ratios must be strictly positive.*");
+
+        Action overflowRatio = () => money.Allocate(int.MaxValue, 1);
+        overflowRatio.Should().Throw<OverflowException>();
     }
 
     [Fact]
@@ -318,7 +321,6 @@ public sealed class MoneyTests
         Action lteCur = () => usd.IsLessThanOrEqual(dop);
         Action cmpCur = () => usd.CompareTo(dop);
         Action cmpObj = () => usd.CompareTo("not-a-money");
-        Action cmpNull = () => ((IComparable)usd).CompareTo(null);
 
         ((IComparable)usd).CompareTo((object)usd).Should().Be(0);
         ((IComparable)usd).CompareTo((object)Money.Create(50m, CurrencyCode.USD).Value).Should().BePositive();
@@ -336,9 +338,7 @@ public sealed class MoneyTests
         cmpObj.Should().Throw<ArgumentException>()
             .WithMessage("*Object is not a Money instance.*")
             .WithParameterName("obj");
-        cmpNull.Should().Throw<ArgumentException>()
-            .WithMessage("*Object is not a Money instance.*")
-            .WithParameterName("obj");
+        ((IComparable)usd).CompareTo(null).Should().BePositive();
     }
 
     [Fact]
@@ -444,12 +444,12 @@ public sealed class MoneyTests
     public void DefaultMoney_ToStringAndTryFormat_FormatsWithoutTrailingSpace()
     {
         var def = default(Money);
-        def.ToString().Should().Be("0.00");
-        def.ToString(null, null).Should().Be("0.00");
+        def.ToString().Should().Be(string.Empty);
+        def.ToString(null, null).Should().Be(string.Empty);
 
         Span<char> buffer = stackalloc char[32];
         def.TryFormat(buffer, out int charsWritten, default, CultureInfo.InvariantCulture).Should().BeTrue();
-        buffer[..charsWritten].ToString().Should().Be("0.00");
+        buffer[..charsWritten].ToString().Should().Be(string.Empty);
     }
 
     [Fact]

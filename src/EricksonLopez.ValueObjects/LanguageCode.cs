@@ -1,5 +1,4 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using System.Text.RegularExpressions;
 using EricksonLopez.Result;
 
@@ -10,7 +9,7 @@ namespace EricksonLopez.ValueObjects;
 /// </summary>
 public sealed partial record LanguageCode : StringValueObject<LanguageCode>
 {
-    [GeneratedRegex(@"^[a-z]{2,3}$")]
+    [GeneratedRegex(@"^[a-z]{2,3}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex LanguagePattern();
 
     private LanguageCode(string value) : base(value) { }

@@ -1,83 +1,105 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading.Tasks;
+using EricksonLopez.DomainPrimitives;
+using EricksonLopez.DomainPrimitives.Validation;
 using EricksonLopez.Result;
 using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.Dapper;
+using EricksonLopez.ValueObjects.DomainPrimitives;
 using EricksonLopez.ValueObjects.EntityFrameworkCore;
+using EricksonLopez.ValueObjects.Fiscal.DominicanRepublic;
+using EricksonLopez.ValueObjects.Samples.Support;
 using EricksonLopez.ValueObjects.Serialization.Json;
+using EricksonLopez.ValueObjects.Testing.Arbitraries;
+using FsCheck;
+using FsCheck.Fluent;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace EricksonLopez.ValueObjects.Samples.Levels;
 
 /// <summary>
-/// Level 09: Persistence, Serialization, and Infrastructure Integration.
-/// Demonstrates System.Text.Json converters (RangeJsonConverter, StringValueObjectJsonConverter),
-/// Dapper TypeHandlers for both reference and struct VOs (Register + RegisterStruct),
-/// and Entity Framework Core 10 Value Converters
-/// (ConfigureDomainValueObjects, SingleValueObjectValueConverter, StringValueObjectValueConverter).
+/// Level 09: Persistence, Serialization, DomainPrimitives Bridge, and Property-Based Testing Arbitraries.
+/// Exercises all official satellite packages in <c>src/</c>.
 /// </summary>
-public static class Level09_PersistenceAndSerialization
+public sealed class Level09_PersistenceAndSerialization : ILevel
 {
-    /// <summary>
-    /// Executes the persistence and serialization demonstrations.
-    /// </summary>
-    public static void Run()
+    /// <inheritdoc />
+    public int LevelNumber => 9;
+
+    /// <inheritdoc />
+    public string Title => "Official Satellite Packages & Ecosystem Adapters";
+
+    /// <inheritdoc />
+    public async Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
         Console.WriteLine("\n===============================================================================");
-        Console.WriteLine(" [LEVEL 9] INFRASTRUCTURE: JSON SERIALIZATION, DAPPER, AND EF CORE 10");
+        Console.WriteLine(" [LEVEL 09] SATELLITE ADAPTERS: JSON, DAPPER, EF CORE 10, TESTING, PRIMITIVES");
         Console.WriteLine("===============================================================================");
         Console.ResetColor();
 
-        // ─── 1. JSON SERIALIZATION WITH SYSTEM.TEXT.JSON (AOT-FRIENDLY) ────────────────
-        Console.WriteLine("[1. System.Text.Json Native Serialization]");
-        var jsonOptions = new JsonSerializerOptions { WriteIndented = true };
+        Console.WriteLine("[1. Serialization.Json — Built-in Converters & Factory Registration]");
+        ValueObjectJsonConverterFactory.RegisterConverter(new RangeJsonConverter<int>());
+        ValueObjectJsonConverterFactory.RegisterSingleValueConverter<SKU, string>(SKU.Create);
+        ValueObjectJsonConverterFactory.RegisterParsableConverter<ShipmentTag>(
+            formatValue: static t => t.Value,
+            isInitialized: static t => t.IsInitialized);
+
+        JsonSerializerOptions jsonOptions = new JsonSerializerOptions { WriteIndented = false }
+            .AddValueObjectConverters();
         jsonOptions.Converters.Add(new RangeJsonConverter<DateOnly>());
+        jsonOptions.Converters.Add(new MoneyJsonConverter());
+        jsonOptions.Converters.Add(new AddressJsonConverter());
+        jsonOptions.Converters.Add(new FullNameJsonConverter());
+        jsonOptions.Converters.Add(new ExchangeRateJsonConverter());
+        jsonOptions.Converters.Add(new PhysicalDimensionsJsonConverter());
 
-        var dateRange = Range<DateOnly>.Create(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)).Value;
+        Range<DateOnly> dateRange = Range<DateOnly>.Create(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)).Value;
         string json = JsonSerializer.Serialize(dateRange, jsonOptions);
-        Console.WriteLine($"  - Serialized Range<DateOnly>:\n{json}");
+        Range<DateOnly> deserializedRange = JsonSerializer.Deserialize<Range<DateOnly>>(json, jsonOptions);
+        Console.WriteLine($"  - Range<DateOnly> round-trip : {json} -> [{deserializedRange.Start} .. {deserializedRange.End}]");
 
-        var deserializedRange = JsonSerializer.Deserialize<Range<DateOnly>>(json, jsonOptions);
-        Console.WriteLine($"  - Successfully deserialized: [{deserializedRange.Start} .. {deserializedRange.End}]");
-
-        // ─── 2. DAPPER TYPE HANDLERS — Reference VOs (StringValueObject) ───────────────
-        Console.WriteLine("\n[2. Dapper TypeHandler.Register<TVO, TPrimitive>() — Reference VOs]");
-        // Register<TVO, TPrimitive>(Func<TPrimitive, Result<TVO>>) — for SingleValueObject (records)
+        Console.WriteLine("\n[2. Dapper — Core, Generic, and Specialized Struct TypeHandlers]");
+        ValueObjectTypeHandlers.RegisterAll();
+        ValueObjectTypeHandler.RegisterCoreHandlers();
         ValueObjectTypeHandler.Register<TenantCode, string>(TenantCode.Create);
-        ValueObjectTypeHandler.Register<PostalCode, string>(PostalCode.Create);
-        Console.WriteLine("  - Register<TenantCode, string> ✔");
-        Console.WriteLine("  - Register<PostalCode, string> ✔");
-
-        // ─── 3. DAPPER TYPE HANDLERS — Struct VOs (RegisterStruct) ────────────────────
-        Console.WriteLine("\n[3. Dapper TypeHandler.RegisterStruct<TVO, TPrimitive>() — Struct VOs]");
-        // RegisterStruct requires an additional valueSelector because structs cannot be null.
-        // Signature: RegisterStruct<TVO, TPrimitive>(Func<TPrimitive, Result<TVO>>, Func<TVO, TPrimitive>)
+        ValueObjectTypeHandler.RegisterString<PostalCode>(PostalCode.Create);
         ValueObjectTypeHandler.RegisterStruct<TaxRate, decimal>(
             factory: TaxRate.Create,
-            valueSelector: vo => vo.Value);
-
+            valueSelector: static vo => vo.Value);
         ValueObjectTypeHandler.RegisterStruct<Quantity, int>(
-            factory: val => Quantity.Create(int.Parse(val.ToString()!)),
-            valueSelector: vo => vo.Value);
+            factory: static val => Quantity.Create(val),
+            valueSelector: static vo => vo.Value,
+            isInitializedPredicate: static vo => vo.IsInitialized);
 
-        Console.WriteLine("  - RegisterStruct<TaxRate, decimal>  ✔");
-        Console.WriteLine("  - RegisterStruct<Quantity, int>      ✔");
+        var ccHandler = new CountryCodeTypeHandler();
+        var mwHandler = new MassWeightTypeHandler();
+        var pdHandler = new PhysicalDimensionsTypeHandler();
+        var stringHandler = new StringValueObjectTypeHandler<SKU>(SKU.Create);
+        var structHandler = new StructValueObjectTypeHandler<Percentage, decimal>(
+            Percentage.Create,
+            static p => p.Value,
+            static p => p.IsInitialized);
+        var generatedDapperHandler = new ShipmentTagDapperTypeHandler();
 
-        // ─── 4. ENTITY FRAMEWORK CORE 10 — ConfigureDomainValueObjects ────────────────
-        Console.WriteLine("\n[4. Entity Framework Core 10 — ConfigureDomainValueObjects()]");
+        Console.WriteLine($"  - Registered all Dapper handlers ({ccHandler.GetType().Name}, {mwHandler.GetType().Name}, {pdHandler.GetType().Name}, {stringHandler.GetType().Name}, {structHandler.GetType().Name}, {generatedDapperHandler.GetType().Name})");
+
+        // ─── 3. ENTITY FRAMEWORK CORE 10 — SQLite In-Memory + All Built-in Converters ─
+        Console.WriteLine("\n[3. Entity Framework Core 10 — ConfigureDomainValueObjects & Converters]");
         using var connection = new SqliteConnection("DataSource=:memory:");
-        connection.Open();
+        await connection.OpenAsync();
 
-        var dbOptions = new DbContextOptionsBuilder<SampleAppDbContext>()
+        DbContextOptions<SampleAppDbContext> dbOptions = new DbContextOptionsBuilder<SampleAppDbContext>()
             .UseSqlite(connection)
             .Options;
 
-        using (var context = new SampleAppDbContext(dbOptions))
+        await using (var context = new SampleAppDbContext(dbOptions))
         {
-            context.Database.EnsureCreated();
+            await context.Database.EnsureCreatedAsync();
 
             var sampleOrg = new SampleOrganization
             {
@@ -90,53 +112,84 @@ public static class Level09_PersistenceAndSerialization
             };
 
             context.Organizations.Add(sampleOrg);
-            context.SaveChanges();
+            await context.SaveChangesAsync();
         }
 
-        using (var readContext = new SampleAppDbContext(dbOptions))
+        await using (var readContext = new SampleAppDbContext(dbOptions))
         {
-            var savedOrg = readContext.Organizations.FirstAsync().GetAwaiter().GetResult();
-            Console.WriteLine($"  - Read from SQLite in-memory database:");
-            Console.WriteLine($"    Company   : {savedOrg.Name}");
-            Console.WriteLine($"    Email VO  : {savedOrg.BillingEmail.Value}");
-            Console.WriteLine($"    Phone VO  : {savedOrg.SupportPhone.Value}");
-            Console.WriteLine($"    TaxRate VO: {savedOrg.VatRate}");
-            Console.WriteLine($"    Currency  : {savedOrg.DefaultCurrency}");
+            SampleOrganization savedOrg = await readContext.Organizations.FirstAsync();
+            Console.WriteLine($"  - SQLite In-Memory Read : {savedOrg.Name}, Email={savedOrg.BillingEmail.Value}, Vat={savedOrg.VatRate}, Currency={savedOrg.DefaultCurrency}");
         }
 
-        // ─── 5. EF CORE — SingleValueObjectValueConverter — Direct Usage ───────────────
-        Console.WriteLine("\n[5. EF Core — SingleValueObjectValueConverter<TVO, TValue> — Direct Usage]");
-        Console.WriteLine("  - SingleValueObjectValueConverter<TVO,TValue> maps any SingleValueObject.");
-        Console.WriteLine("  - Default constructor → resolves Create(TValue) via reflection.");
-        Console.WriteLine("  - Factory constructor → resolves without reflection (AOT-safe):");
+        // Instantiate built-in EF Core converters and comparers directly
+        _ = new BusinessDateValueConverter();
+        _ = new CountryCodeValueConverter();
+        _ = new CurrencyCodeValueConverter();
+        _ = new DateRangeValueConverter();
+        _ = new DecimalQuantityValueConverter();
+        _ = new DiscountRateValueConverter();
+        _ = new EmailValueConverter();
+        _ = new GeoCoordinateValueConverter();
+        _ = new IsoCountryValueConverter();
+        _ = new MassWeightValueConverter();
+        _ = new PercentageValueConverter();
+        _ = new PhoneNumberValueConverter();
+        _ = new PostalCodeValueConverter();
+        _ = new QuantityValueConverter();
+        _ = new TaxRateValueConverter();
+        _ = new TimeRangeValueConverter();
+        _ = new SingleValueObjectValueConverter<PostalCode, string>(static raw => PostalCode.Create(raw).Value);
+        _ = new StringValueObjectValueConverter<TenantCode>(static raw => TenantCode.Create(raw).Value);
+        _ = new StructValueObjectValueConverter<ShipmentTag, string>(
+            static tag => tag.Value,
+            ShipmentTag.Create,
+            static tag => tag.IsInitialized);
+        _ = new ValueObjectValueComparer<Email>();
+        _ = new ShipmentTagValueConverter();
+        Console.WriteLine("  - Verified all 21 EF Core ValueConverters & ValueObjectValueComparer<T>");
 
-        // Example: map TaxRate manually without ConfigureDomainValueObjects
-        var taxRateConverter = new TaxRateValueConverter();
-        Console.WriteLine($"  - TaxRateValueConverter: {taxRateConverter.GetType().BaseType?.Name}");
+        Console.WriteLine("\n[4. DomainPrimitives Bridge — Bidirectional Conversions]");
+        PrimitiveError primErr = PrimitiveError.Create("Sample.Invalid", "Sample validation error.");
+        Error? mappedErr = primErr.ToError();
+        Error? typedErr = primErr.ToError(ErrorType.Conflict);
+        PrimitiveError roundErr = mappedErr.ToPrimitiveError();
 
-        // Example: SingleValueObjectValueConverter with explicit factory
-        var postalConverter = new SingleValueObjectValueConverter<PostalCode, string>(
-            factory: raw => PostalCode.Create(raw).Value
-        );
-        Console.WriteLine($"  - SingleValueObjectValueConverter<PostalCode, string>: instantiated ✔");
+        CustomerCode customerCode = CustomerCode.Create("CUST-1001").Value;
+        Result<SamplePrimitive> primFromClass = customerCode.ToDomainPrimitive<CustomerCode, string, SamplePrimitive>();
+        Result<SampleStrongId> idFromClass = customerCode.ToStrongId<CustomerCode, string, SampleStrongId>();
 
-        // ─── 6. EF CORE — StringValueObjectValueConverter — Direct Usage ───────────────
-        Console.WriteLine("\n[6. EF Core — StringValueObjectValueConverter<TVO> — Direct Usage]");
-        Console.WriteLine("  - StringValueObjectValueConverter<TVO> specializes in StringValueObject<TVO>.");
-        Console.WriteLine("  - Default constructor → resolves Create(string) via reflection.");
-        Console.WriteLine("  - Factory constructor → resolves without reflection (AOT-safe):");
+        CurrencyCode usd = CurrencyCode.USD;
+        Result<SamplePrimitive> primFromStruct = usd.ToDomainPrimitive<CurrencyCode, string, SamplePrimitive>(static c => c.Value);
+        Result<SampleStrongId> idFromStruct = usd.ToStrongId<CurrencyCode, string, SampleStrongId>(static c => c.Value);
 
-        var tenantConverter = new StringValueObjectValueConverter<TenantCode>(
-            factory: raw => TenantCode.Create(raw).Value
-        );
-        Console.WriteLine($"  - StringValueObjectValueConverter<TenantCode>: instantiated ✔");
-        Console.WriteLine($"  - Base type: {tenantConverter.GetType().BaseType?.Name}");
+        IDomainPrimitive<SamplePrimitive, string> primInterface = primFromClass.Value;
+        IStrongId<SampleStrongId, string> idInterface = idFromClass.Value;
+        Result<CustomerCode> backViaIfacePrim = primInterface.ToValueObject(CustomerCode.Create);
+        Result<CustomerCode> backViaIfaceId = idInterface.ToValueObject(CustomerCode.Create);
+        Result<CustomerCode> backFromPrim = primFromClass.Value.FromDomainPrimitive<SamplePrimitive, string, CustomerCode>(CustomerCode.Create);
+        Result<CustomerCode> backFromId = idFromClass.Value.FromStrongId<SampleStrongId, string, CustomerCode>(CustomerCode.Create);
+
+        Console.WriteLine($"  - Errors: {mappedErr?.Code}/{typedErr?.Type}/{roundErr.Code}");
+        Console.WriteLine($"  - Round-trip: Class->{primFromClass.Value.Value}/{idFromClass.Value.Value}, Struct->{primFromStruct.Value.Value}/{idFromStruct.Value.Value}, Back={backViaIfacePrim.IsSuccess && backViaIfaceId.IsSuccess && backFromPrim.IsSuccess && backFromId.IsSuccess}");
+
+        Console.WriteLine("\n[5. EricksonLopez.ValueObjects.Testing — FsCheck Arbitraries]");
+        IReadOnlyList<Money> sampledMoney = MoneyArbitrary.Generate(CurrencyCode.USD, 2).Generator.Sample(10, 3);
+        IReadOnlyList<Money> sampledMulti = MoneyArbitrary.GenerateMultiCurrency().Generator.Sample(10, 3);
+        IReadOnlyList<Percentage> sampledPct = PercentageArbitrary.Generate(2).Generator.Sample(10, 3);
+        IReadOnlyList<string> validRncs = RncArbitrary.GenerateValid().Generator.Sample(10, 2);
+        IReadOnlyList<string> invalidRncs = RncArbitrary.GenerateInvalid().Generator.Sample(10, 2);
+        IReadOnlyList<string> validCedulas = CedulaArbitrary.GenerateValid().Generator.Sample(10, 2);
+        IReadOnlyList<string> invalidCedulas = CedulaArbitrary.GenerateInvalid().Generator.Sample(10, 2);
+        IReadOnlyList<string> validDomIds = DominicanTaxIdArbitrary.GenerateValid().Generator.Sample(10, 2);
+        IReadOnlyList<string> invalidDomIds = DominicanTaxIdArbitrary.GenerateInvalid().Generator.Sample(10, 2);
+        IReadOnlyList<string> validTaxIds = TaxIdArbitrary.GenerateValid().Generator.Sample(10, 2);
+        IReadOnlyList<string> invalidTaxIds = TaxIdArbitrary.GenerateInvalid().Generator.Sample(10, 2);
+
+        Console.WriteLine($"  - Sampled Money={sampledMoney[0]}, Multi={sampledMulti[0]}, Pct={sampledPct[0]}");
+        Console.WriteLine($"  - Sampled Rnc(ok={Rnc.Create(validRncs[0]).IsSuccess}, bad={Rnc.Create(invalidRncs[0]).IsFailure}), Cedula(ok={Cedula.Create(validCedulas[0]).IsSuccess}, bad={Cedula.Create(invalidCedulas[0]).IsFailure})");
+        Console.WriteLine($"  - Sampled DomTaxIds={validDomIds.Count}/{invalidDomIds.Count}, TaxIds={validTaxIds.Count}/{invalidTaxIds.Count}");
     }
 
-    /// <summary>
-    /// Sample Entity Framework Core DbContext utilizing central ValueObject mappings.
-    /// Demonstrates <see cref="ValueObjectModelConfigurationExtensions.ConfigureDomainValueObjects"/> convention.
-    /// </summary>
     private sealed class SampleAppDbContext : DbContext
     {
         public DbSet<SampleOrganization> Organizations => Set<SampleOrganization>();
@@ -145,16 +198,11 @@ public static class Level09_PersistenceAndSerialization
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {
-            // Registers all built-in EF Core ValueConverters for core domain Value Objects centrally:
-            // Email, PhoneNumber, PostalCode, CurrencyCode, Percentage, TaxRate, Quantity
             configurationBuilder.ConfigureDomainValueObjects();
             base.ConfigureConventions(configurationBuilder);
         }
     }
 
-    /// <summary>
-    /// Sample domain entity with strongly-typed Value Objects.
-    /// </summary>
     private sealed class SampleOrganization
     {
         public Guid Id { get; set; }
@@ -163,5 +211,33 @@ public static class Level09_PersistenceAndSerialization
         public PhoneNumber SupportPhone { get; set; }
         public TaxRate VatRate { get; set; }
         public CurrencyCode DefaultCurrency { get; set; }
+    }
+
+    private readonly record struct SamplePrimitive(string Value) : IDomainPrimitive<SamplePrimitive, string>
+    {
+        public static string PrimitiveName => nameof(SamplePrimitive);
+        public bool IsDefault => string.IsNullOrEmpty(Value);
+        public static SamplePrimitive Create(string value) => new(value);
+        public static bool TryCreate(string value, out SamplePrimitive result, out PrimitiveError validationError)
+        {
+            result = new SamplePrimitive(value);
+            validationError = default;
+            return true;
+        }
+    }
+
+    private readonly record struct SampleStrongId(string Value) : IStrongId<SampleStrongId, string>
+    {
+        public static string PrimitiveName => nameof(SampleStrongId);
+        public bool IsDefault => string.IsNullOrEmpty(Value);
+        public static SampleStrongId Empty => new(string.Empty);
+        public static SampleStrongId Create() => new(Guid.NewGuid().ToString("N"));
+        public static SampleStrongId Create(string value) => new(value);
+        public static bool TryCreate(string value, out SampleStrongId result, out PrimitiveError validationError)
+        {
+            result = new SampleStrongId(value);
+            validationError = default;
+            return true;
+        }
     }
 }

@@ -1,20 +1,20 @@
 # EricksonLopez.ValueObjects
 
-Zero-allocation, immutable, enterprise-grade Value Objects and Multi-Country Fiscal Satellites for modern .NET.
+Zero-allocation, immutable Value Objects and Multi-Country Fiscal Satellites for .NET 10.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ericksonlopezf/dotnet-value-objects/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/ericksonlopezf/dotnet-value-objects/actions)
 [![Coverage](https://img.shields.io/codecov/c/github/ericksonlopezf/dotnet-value-objects?style=for-the-badge&logo=codecov&logoColor=white)](https://codecov.io/gh/ericksonlopezf/dotnet-value-objects)
 [![Quality Gate](https://img.shields.io/sonar/quality_gate/ericksonlopezf_dotnet-value-objects?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=ericksonlopezf_dotnet-value-objects)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-100%25-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/mutation-score.md)
+[![Mutation Testing](https://img.shields.io/badge/Stryker_Mutation-95%25_Gate-blue?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/mutation-score.md)
 [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.ValueObjects?style=for-the-badge&logo=nuget&logoColor=white&color=512BD4)](https://www.nuget.org/packages/EricksonLopez.ValueObjects)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/EricksonLopez.ValueObjects?style=for-the-badge&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/EricksonLopez.ValueObjects)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/LICENSE)
-[![.NET](https://img.shields.io/badge/.NET_8_%7C_9_%7C_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![.NET](https://img.shields.io/badge/.NET_10_LTS-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
 
 ---
 
-**EricksonLopez.ValueObjects** is the enterprise suite for modeling **immutable, zero-allocation Domain-Driven Design (DDD) Value Objects and Multi-Country Fiscal Tax Satellites** in modern .NET (`.NET 8`, `.NET 9`, `.NET 10`). Featuring high-precision `Money` (with Martin Fowler's proportional allocation algorithm), `CurrencyCode`, `Address`, `Email`, `PhoneNumber`, `Range<T>`, `BusinessDate`, and 6 official regulatory tax satellites (Dominican Republic, Chile, Colombia, Mexico, Peru, Argentina), it delivers zero heap allocations, compile-time Roslyn analyzer safety (`ELVO001`–`ELVO004`), incremental source generators, and zero-reflection persistence adapters for Entity Framework Core 10, Dapper, and System.Text.Json with 100% NativeAOT trimming compatibility.
+**EricksonLopez.ValueObjects** is the enterprise suite for modeling **immutable, high-performance Domain-Driven Design (DDD) Value Objects and Multi-Country Fiscal Tax Satellites** in `.NET 10 LTS` (`net10.0`, with `.NET Standard 2.0` exclusively for Roslyn analyzers and source generators). Featuring high-precision `Money` (with Martin Fowler's proportional allocation algorithm), `CurrencyCode`, `Address`, `Email`, `PhoneNumber`, `Range<T>`, `BusinessDate`, and 6 official regulatory tax satellites (Dominican Republic, Chile, Colombia, Mexico, Peru, Argentina), it delivers zero heap allocations on stack-allocated numeric, monetary, temporal, and integer-backed fiscal structs, compile-time Roslyn analyzer safety (`ELVO001`–`ELVO004`), incremental source generators, and reflection-free persistence adapters for Entity Framework Core 10, Dapper, and System.Text.Json with NativeAOT trimming compatibility.
 
 ---
 
@@ -24,7 +24,7 @@ Zero-allocation, immutable, enterprise-grade Value Objects and Multi-Country Fis
 - [Key Features](#-key-features)
 - [Ecosystem](#-ecosystem)
 - [Documentation](#-documentation)
-  - [Interactive Showcase (Levels 00 to 08)](#-step-by-step-interactive-showcase-levels-00-to-08)
+  - [Interactive Showcase (Levels 00 to 11)](#-step-by-step-interactive-showcase-levels-00-to-11)
   - [Technical Reference & Architecture Guides](#-technical-reference--architecture-guides)
 - [Installation](#-installation)
 - [Quick Start](#-quick-start)
@@ -50,7 +50,7 @@ Zero-allocation, immutable, enterprise-grade Value Objects and Multi-Country Fis
   - [Zero-Allocation Validation & Invariant Testing](#zero-allocation-validation--invariant-testing)
   - [Mutation Testing & Coverage Metrics](#mutation-testing--coverage-metrics)
 - [Performance Benchmarks](#-performance-benchmarks)
-  - [Primary Operations Benchmark Results](#primary-operations-benchmark-results)
+  - [Primary Operations & Memory Allocation Profile](#primary-operations--memory-allocation-profile)
   - [Allocation Profiles](#allocation-profiles)
 - [Compatibility & Technical Matrix](#-compatibility--technical-matrix)
   - [Target Framework & NativeAOT Support Matrix](#target-framework--nativeaot-support-matrix)
@@ -82,12 +82,18 @@ Handling domain values, financial operations, and statutory fiscal identifiers i
 
 ### How `EricksonLopez.ValueObjects` Solves This
 
-- **Zero-Allocation `readonly record struct` Foundation:** All numeric, scalar, temporal, and financial primitives generate **0 bytes of heap allocation** during creation and operations.
+- **Zero-Allocation `readonly record struct` Foundation:** Numeric, monetary, temporal, interval, and integer-backed fiscal primitives generate **0 bytes of heap allocation** during creation and arithmetic operations, while string-backed structs (`Email`, `PhoneNumber`, `Rfc`) eliminate wrapper object allocations and allocate only their normalized `System.String`.
 - **Strict Currency Invariant Enforcement:** `Money` encapsulates an ISO 4217 `CurrencyCode` and guarantees that arithmetic operations across mismatched currencies fail safely at domain boundaries without silent data corruption.
 - **Martin Fowler's Lossless Allocation Algorithm:** `Money.Allocate(ratios)` and `Money.Distribute(parts)` eliminate fractional cent loss by distributing remainder pennies deterministically according to statutory currency decimal precision.
 - **Dedicated Pre-Packaged Fiscal Satellites:** Zero-dependency country libraries validate official government tax IDs and electronic invoice schemes with comprehensive statutory accuracy.
 - **Compile-Time Roslyn Architectural Enforcement:** Analyzers `ELVO001`–`ELVO004` prevent public constructors, missing factories, mutable state, and invalid `default(T)` struct initialization at compile time.
-- **NativeAOT Trimming-Safe Persistence:** Pre-built adapters for EF Core 10, Dapper, and System.Text.Json eliminate runtime reflection completely.
+- **NativeAOT Trimming-Safe Persistence:** Pre-built adapters for EF Core 10, Dapper, and System.Text.Json avoid runtime reflection in core value object parsing and conversion (`Serialization.Json`, `EntityFrameworkCore`, and `Dapper` declare `EX-AOT-PARTIAL`: built-in and explicitly registered JSON converters are reflection-free, whereas un-registered custom types fall back to `MakeGenericType` + reflection).
+
+### When to Use vs. When NOT to Use & Trade-offs
+
+- **When to Use:** You need domain Value Objects with rich behavioral invariants (`Money`, `CurrencyCode`, `ExchangeRate`, `TaxRate`, `Range<T>`, `BusinessDate`, `Email`, `Address`) or statutory Latin American fiscal validation (`Rnc`, `Cedula`, `Rut`, `Nit`, `Rfc`, `Curp`, `Ruc`, `Cuit`, `Cbu`).
+- **When NOT to Use:** You only need lightweight single-property primitive wrappers or strongly typed entity IDs (`OrderId`, `CustomerId`) — use [`EricksonLopez.DomainPrimitives`](https://github.com/ericksonlopezf/dotnet-domain-primitives) instead.
+- **Trade-offs & Boundaries:** Stack structs incur `0 B` heap allocation on arithmetic and parsing, whereas `Money.Allocate`/`Distribute` allocate the returned `Money[]` array (`96 B` for 3 parts on x64), and string-backed structs/records allocate their normalized `string` payload. Upstream `Dapper.SqlMapper.AddTypeHandler` and non-compiled EF Core models retain `Partial` AOT status (`EX-AOT-PARTIAL`), and `EricksonLopez.ValueObjects.Testing` (`FsCheck`) is test-only and non-AOT.
 
 ---
 
@@ -99,13 +105,13 @@ Handling domain values, financial operations, and statutory fiscal identifiers i
 - 🛡️ **Compile-Time Roslyn Analyzers**: Automated diagnostics (`ELVO001`, `ELVO002`, `ELVO003`, `ELVO004`) enforcing DDD invariants, private constructors, absolute immutability, and protection against `default(T)` struct initialization.
 - ⚙️ **Incremental Source Generators**: Automatic synthesis of `IParsable<TSelf>` and `ISpanParsable<TSelf>` implementations via `[ValueObject]`.
 - 🧩 **Decoupled Persistence Adapters**: Dedicated satellite packages for Entity Framework Core 10 (`ModelConfigurationBuilder`), Dapper (`ValueObjectTypeHandler`), and System.Text.Json (`JsonSerializerOptions.AddValueObjectConverters`).
-- 🔒 **Sensitive Data & PII Masking**: Built-in `[SensitiveData]` decoration ensuring automatic masking of identifiers and credentials in `ToString()`, log streams, and debugger views.
+- 🔒 **Sensitive Data & PII Masking**: Built-in `[SensitiveData]` protection with automatic `ToString()` redaction on non-parsable secrets/credentials and `[DebuggerDisplay]` + `ToMaskedString()` redaction on parsable PII/fiscal identifiers.
 
 ---
 
 ## 📦 Ecosystem
 
-The repository publishes **13 specialized, decoupled NuGet packages**:
+The repository contains **14 modular NuGet packages**:
 
 | Package | Version | Description |
 |---|---|---|
@@ -122,38 +128,47 @@ The repository publishes **13 specialized, decoupled NuGet packages**:
 | [`EricksonLopez.ValueObjects.DomainPrimitives`](https://www.nuget.org/packages/EricksonLopez.ValueObjects.DomainPrimitives) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.ValueObjects.DomainPrimitives?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.ValueObjects.DomainPrimitives) | Bidirectional bridge to `EricksonLopez.DomainPrimitives.Abstractions` (`ToDomainPrimitive`, `ToStrongId`) |
 | [`EricksonLopez.ValueObjects.Analyzers`](https://www.nuget.org/packages/EricksonLopez.ValueObjects.Analyzers) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.ValueObjects.Analyzers?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.ValueObjects.Analyzers) | Roslyn Diagnostic Analyzers enforcing DDD invariants (`ELVO001`–`ELVO004`) at compile time |
 | [`EricksonLopez.ValueObjects.Generators`](https://www.nuget.org/packages/EricksonLopez.ValueObjects.Generators) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.ValueObjects.Generators?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.ValueObjects.Generators) | Roslyn Incremental Source Generator synthesizing `IParsable<TSelf>` contracts for `[ValueObject]` types |
+| [`EricksonLopez.ValueObjects.Testing`](https://www.nuget.org/packages/EricksonLopez.ValueObjects.Testing) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.ValueObjects.Testing?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.ValueObjects.Testing) | FsCheck `Arbitrary<T>` generators and shrinkers for `Money`, `Percentage`, `Rnc`, `Cedula`, and `DominicanTaxId` |
 
 ---
 
 ## 📚 Documentation
 
-> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-value-objects/tree/main/docs](https://github.com/ericksonlopezf/dotnet-value-objects/tree/main/docs)
+> 🌐 **Official Portal & Landing:** [**Library Landing (`ericksonlopez.dev`)**](https://ericksonlopez.dev/libraries/value-objects/) · [**Conceptual Docs Hub**](https://ericksonlopez.dev/docs/value-objects/) · [**Interactive API Reference**](https://ericksonlopez.dev/api-reference/value-objects/) · [**GitHub `docs/` Hub**](https://github.com/ericksonlopezf/dotnet-value-objects/tree/main/docs)
 
-### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 08)
+### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 11)
+
+Run the full non-interactive showcase locally with `dotnet run --project samples/EricksonLopez.ValueObjects.Samples/EricksonLopez.ValueObjects.Samples.csproj -c Release -- --all`:
 
 | Level | Topic | Description |
 |---|---|---|
-| [**Level 00**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-00-introduction.md) | **Architecture & Philosophy** | Foundational concepts of immutable value objects and struct memory layouts |
-| [**Level 01**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-01-core-value-objects-money-and-currency.md) | **Money & Currency** | High-precision arithmetic and currency safety invariants |
-| [**Level 02**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-02-geographical-and-contact-value-objects.md) | **Geographical & Contact VOs** | Spatial coordinates, addresses, time ranges, and business dates |
-| [**Level 03**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-03-multi-country-fiscal-satellites.md) | **Fiscal Satellites** | Country-specific tax identifier validation across 6 LATAM nations |
-| [**Level 04**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-04-domain-primitives-and-strong-ids.md) | **Domain Primitives Integration** | Interoperability with `EricksonLopez.DomainPrimitives.Abstractions` |
-| [**Level 05**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-05-efcore-and-dapper-persistence.md) | **EF Core & Dapper Persistence** | Relational column mapping and high-throughput Dapper type handlers |
-| [**Level 06**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-06-roslyn-source-generators-and-native-aot.md) | **Source Generation & NativeAOT** | Compile-time code generation and Roslyn analyzer enforcement |
-| [**Level 07**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-07-systemtextjson-serialization.md) | **JSON Serialization** | Direct token serialization with System.Text.Json and zero allocations |
-| [**Level 08**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-08-fluent-unit-testing-and-assertions.md) | **Fluent Testing & Assertions** | Contract verification, equality testing, and mutation score guarantees |
+| [**Level 00**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-00-conceptual.md) | **Conceptual & Invariant Foundation** | Architectural philosophy, hybrid memory layout, and primitive obsession contrast |
+| [**Level 01**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-01-quick-start.md) | **Quick Start** | Minimal setup, `Result<T>` instantiation, and core value objects |
+| [**Level 02**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-02-configuration-and-pipelines.md) | **Configuration, Pipelines & Dates** | `StringPipeline`, `IsoCountry` 249-entry catalog, `Range<T>`, `BusinessDate`, `TimeRange` |
+| [**Level 03**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-03-real-world-use-cases.md) | **Real-World Domain Scenarios** | `Money`, `TripleMoney`, `ContactInfo`, `MassWeight`, `PhysicalDimensions`, GS1 `Barcode`, `PaymentTermSchedule` |
+| [**Level 04**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-04-multi-country-fiscal-domains.md) | **Fiscal Satellites & Roslyn Tooling** | 6 LATAM fiscal satellites + `[ValueObject]` Source Generator & `ELVO001`–`ELVO004` Analyzers |
+| [**Level 05**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-05-high-throughput-processing.md) | **High-Throughput & Concurrency** | Lock-free parallel allocations, cooperative `CancellationToken`, and `Span<char>` lookups |
+| [**Level 06**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-06-error-handling-and-validation.md) | **Fault Models & Domain Contracts** | Composite `Error` aggregation, `Result.Match`, `Percentage` API, and `DomainException` guards |
+| [**Level 07**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-07-zero-allocation-aot.md) | **Zero-Allocation & Native AOT** | `ISpanParsable`, `ISpanFormattable`, heap audit, and `ShowcaseJsonContext` |
+| [**Level 08**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-08-custom-value-objects.md) | **Custom Extensibility** | Custom `StringValueObject`, `SingleValueObject`, `ValueObject`, and extensible JSON converters |
+| [**Level 09**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-09-persistence-and-serialization.md) | **Satellite Adapters** | `Serialization.Json`, `Dapper`, `EntityFrameworkCore` 10, `DomainPrimitives`, and `Testing` Arbitraries |
+| [**Level 10**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-10-enterprise-ddd-patterns.md) | **Enterprise Reference Architecture** | Multi-tenant DDD Aggregate Roots, audit trails, `DateRange`, and commercial installments |
+| [**Level 11**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/level-11-comprehensive-api-coverage.md) | **Comprehensive API Coverage Gate** | Exhaustive 100.00% AST and semantic verification gate across all 14 packages |
 
 ### 📖 Technical Reference & Architecture Guides
 
-- [**Architecture & Invariants**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/architecture.md) — Complete architectural blueprint, memory layouts, and domain boundaries.
+- [**Quickstart (5-Minute Setup)**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/quickstart.md) · [**Getting Started**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/getting-started.md) — Prerequisites, installation, and first invariants.
+- [**Public API Inventory (9-Column AST)**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/api-inventory.md) — Exhaustive Roslyn AST catalog of all 14 `src/` packages ([summary](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/api-inventory.md)).
+- [**Functional Domain Map**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/showcase/functional-map.md) — Archetype I transitions, 5 formal invariant axes, and contracts ([overview](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/functional-map.md)).
+- [**Public API Reference**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/api-reference.md) — Microsoft Learn-style 12-section reference for core and satellite APIs.
+- [**Architecture & Invariants**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/architecture.md) — Complete architectural blueprint, Mermaid 12 diagrams, and memory layouts.
+- [**Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/cookbook.md) — Production enterprise recipes and compilable patterns.
+- [**Best Practices**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/best-practices.md) · [**Performance**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/performance.md) · [**Benchmark Results**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/benchmark-results.md) · [**Troubleshooting**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/troubleshooting.md) · [**FAQ**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/faq.md)
+- [**CI/CD Pipelines & Quality Gates**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/ci-cd.md) — Workflows, Supply Chain security, OIDC publishing, and Sigstore attestations.
 - [**Architectural Decision Records (ADRs)**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/adr/readme.md) — Formal ADRs documenting design rationale and rejected proposals.
-- [**Technical Audit**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/audit.md) — Comprehensive technical audit, guarantees, and verification.
-- [**Competitive Audit**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/competitive-audit.md) — In-depth comparison vs NodaMoney and traditional class wrappers.
-- [**Features & Compatibility Matrix**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/features-matrix.md) — Target framework matrix, diagnostics, and supported features.
-- [**Roslyn Diagnostic Rules Reference**](https://github.com/ericksonlopezf/dotnet-value-objects/tree/main/docs/rules) — Complete reference for analyzer rules `ELVO001` through `ELVO004`.
-- [**Cookbook & Recipes**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/cookbook.md) — Production enterprise recipes and patterns.
-- [**Testing & Quality Audit**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/quality-audit.md) — Quality gates, compiler settings, and 100% mutation test verification.
-- [**Mutation Score Verification**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/mutation-score.md) — Stryker.NET evidence and test thresholds.
+- [**Technical Audit**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/audit.md) · [**Competitive Audit**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/competitive-audit.md) · [**Features Matrix**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/features-matrix.md) · [**Quality Audit**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/quality-audit.md) · [**Mutation Score**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/mutation-score.md)
+- [**Roslyn Diagnostic Rules (`ELVO001`–`ELVO004`)**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/rules/elvo001.md) — Static analysis rules and fixes.
+- [**v3.0.0 Migration Guide**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/migration-v3.md) — Upgrading from v2.0.0, NodaMoney, and raw primitives.
 
 ---
 
@@ -189,7 +204,7 @@ dotnet add package EricksonLopez.ValueObjects.Fiscal.Peru
 dotnet add package EricksonLopez.ValueObjects.Fiscal.Argentina
 ```
 
-### 3. Persistence & Serialization Adapters
+### 3. Persistence, Serialization & Roslyn Tooling Packages
 
 ```bash
 # Entity Framework Core 10 Model Builder Conventions
@@ -203,16 +218,15 @@ dotnet add package EricksonLopez.ValueObjects.Serialization.Json
 
 # Domain Primitives & Strong IDs Bridge
 dotnet add package EricksonLopez.ValueObjects.DomainPrimitives
-```
 
-### 4. Roslyn Analyzers & Compile-Time Generators
-
-```bash
 # Compile-time DDD Invariant Analyzers (ELVO001-ELVO004)
 dotnet add package EricksonLopez.ValueObjects.Analyzers
 
 # Incremental Source Generator for IParsable<TSelf>
 dotnet add package EricksonLopez.ValueObjects.Generators
+
+# FsCheck Arbitrary<T> Generators and Deterministic Shrinkers for Testing
+dotnet add package EricksonLopez.ValueObjects.Testing
 ```
 
 ---
@@ -272,11 +286,16 @@ using EricksonLopez.ValueObjects;
 Result<PhoneNumber> phone = PhoneNumber.Create("+18095551234");
 Result<Email> email = Email.Create("erickson.lopez@enterprise.com");
 
-if (email.IsSuccess)
+if (email.IsSuccess && phone.IsSuccess)
 {
-    // [SensitiveData] masks sensitive PII automatically in logs and ToString()
-    Console.WriteLine(email.Value.ToString()); // "e***z@enterprise.com"
-    Console.WriteLine(email.Value.Value);      // "erickson.lopez@enterprise.com" (Raw value when authorized)
+    // Tier-2 IParsable PII preserves canonical ToString() round-trips while providing explicit log masking (:M / ToMaskedString)
+    Console.WriteLine(email.Value.ToMaskedString()); // "e***@enterprise.com"
+    Console.WriteLine($"{phone.Value:M}");           // "+***1234"
+    Console.WriteLine(email.Value.Value);            // "erickson.lopez@enterprise.com" (Canonical raw value)
+
+    // Tier-1 non-parsable secrets (e.g., PasswordHash, LicenseKey) redact ToString() automatically
+    PasswordHash hash = PasswordHash.Create("$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW").Value;
+    Console.WriteLine(hash.ToString());              // "***HASHED***"
 }
 ```
 
@@ -288,7 +307,7 @@ using EricksonLopez.ValueObjects.Fiscal.DominicanRepublic;
 using EricksonLopez.ValueObjects.Fiscal.Mexico;
 
 // Dominican Republic DGII: Statutory Modulo 11 check on RNC
-Result<Rnc> rncResult = Rnc.Create("101000001");
+Result<Rnc> rncResult = Rnc.Create("131880738");
 if (rncResult.IsSuccess)
 {
     Console.WriteLine($"Valid RNC: {rncResult.Value}");
@@ -348,18 +367,17 @@ public sealed class CreateInvoiceCommandHandler
         var phoneResult = PhoneNumber.Create(command.CustomerPhone);
         var subtotalResult = Money.Create(command.SubtotalAmount, command.Currency);
 
-        if (Result.Combine(emailResult, phoneResult, subtotalResult) is { IsFailure: true } failure)
-        {
-            return failure.ToResult<InvoiceId>();
-        }
+        if (emailResult.IsFailure) return emailResult.Error;
+        if (phoneResult.IsFailure) return phoneResult.Error;
+        if (subtotalResult.IsFailure) return subtotalResult.Error;
 
         // 2. Domain model operates exclusively with guaranteed valid types
         var subtotal = subtotalResult.Value;
-        var taxRate = TaxRate.Create(0.18m).Value; // 18% VAT
+        var taxRate = TaxRate.Create(18m).Value; // 18% VAT (percentage points [0..100])
         var taxAmount = taxRate.CalculateTax(subtotal);
         var total = subtotal + taxAmount;
 
-        return Result.Success(InvoiceId.New());
+        return Result<InvoiceId>.Success(InvoiceId.New());
     }
 }
 
@@ -408,7 +426,7 @@ public sealed class DominicanBillingValidator
         if (eNcfResult.IsFailure) return eNcfResult.Error;
 
         ElectronicNcf eNcf = eNcfResult.Value;
-        if (eNcf.TypeCode != ElectronicNcfTypeCode.FacturaCreditoFiscal)
+        if (eNcf.Type != EcfType.ElectronicCreditFiscal)
         {
             return Error.Validation("NCF.InvalidType", "Must be commercial tax credit e-CF (E31).");
         }
@@ -434,7 +452,7 @@ public sealed class ShippingService
         var postalResult = PostalCode.Create(zip);
         if (postalResult.IsFailure) return postalResult.Error;
 
-        return Address.Create(street, null, city, state, postalResult.Value, countryResult.Value);
+        return Address.Create(street, city, state, countryResult.Value, postalResult.Value);
     }
 }
 ```
@@ -444,12 +462,13 @@ public sealed class ShippingService
 ```csharp
 using System;
 using EricksonLopez.ValueObjects;
+using EricksonLopez.ValueObjects.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 public sealed class OrderEntity
 {
     public Guid Id { get; set; }
-    public Email CustomerEmail { get; set; } = null!;
+    public Email CustomerEmail { get; set; }
     public Money TotalPrice { get; set; }
     public BusinessDate OrderDate { get; set; }
 }
@@ -460,8 +479,14 @@ public sealed class AppDbContext : DbContext
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        // Centralized extension mapping all domain value objects automatically
+        // Pre-registers zero-reflection converters & comparers for all Core scalar/struct/string Value Objects
         configurationBuilder.ConfigureDomainValueObjects();
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        // Composite multi-column Value Objects (Amount + Currency) map cleanly via ComplexProperty
+        modelBuilder.Entity<OrderEntity>().ComplexProperty(o => o.TotalPrice);
     }
 }
 ```
@@ -480,10 +505,8 @@ public sealed class OrderRepository
 {
     static OrderRepository()
     {
-        // Explicit registration of Dapper TypeHandlers
-        ValueObjectTypeHandler.Register<Email, string>(Email.Create);
-        ValueObjectTypeHandler.Register<PhoneNumber, string>(PhoneNumber.Create);
-        ValueObjectTypeHandler.RegisterStruct<CurrencyCode, string>(CurrencyCode.Create, c => c.Value);
+        // Register all built-in Core Value Object Dapper TypeHandlers (Email, CurrencyCode, BusinessDate, etc.)
+        ValueObjectTypeHandlers.RegisterAll();
     }
 
     public async Task<OrderRecord?> GetOrderAsync(IDbConnection db, Guid orderId)
@@ -505,14 +528,17 @@ public sealed record OrderRecord(Email CustomerEmail, CurrencyCode Currency, Bus
 `EricksonLopez.ValueObjects.EntityFrameworkCore` provides transparent `ValueConverter` mappings ensuring database columns store raw primitive types (`TEXT`, `DECIMAL`, `INTEGER`) while the domain model works with strongly typed Value Objects:
 
 ```csharp
+using EricksonLopez.ValueObjects.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 public class MyDbContext : DbContext
 {
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        // Configures default conversions for Email, PhoneNumber, PostalCode, CurrencyCode,
-        // Percentage, TaxRate, Quantity across all entities in the model
+        // Pre-registers zero-reflection ValueConverters and ValueObjectValueComparer<T> instances
+        // for all Core scalar, struct, and string-backed Value Objects (Email, PhoneNumber,
+        // CurrencyCode, BusinessDate, Percentage, TaxRate, DiscountRate, Quantity, DecimalQuantity,
+        // CountryCode, MassWeight, DateRange, TimeRange, GeoCoordinate, PostalCode, IsoCountry, etc.)
         configurationBuilder.ConfigureDomainValueObjects();
     }
 }
@@ -523,16 +549,16 @@ public class MyDbContext : DbContext
 Register custom type handlers during application startup in `Program.cs`:
 
 ```csharp
-using Dapper;
 using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.Dapper;
 
-// Register class-based SingleValueObject types
-ValueObjectTypeHandler.Register<Email, string>(Email.Create);
-ValueObjectTypeHandler.Register<PhoneNumber, string>(PhoneNumber.Create);
+// Register all built-in Core Value Object handlers at once
+ValueObjectTypeHandlers.RegisterAll();
 
-// Register struct-based ValueObject types with primitive selector
-ValueObjectTypeHandler.RegisterStruct<CurrencyCode, string>(CurrencyCode.Create, c => c.Value);
+// Or register individual struct / string / class Value Objects explicitly
+ValueObjectTypeHandler.RegisterStruct<Email, string>(Email.Create, e => e.Value, e => e.IsInitialized);
+ValueObjectTypeHandler.RegisterStruct<CurrencyCode, string>(CurrencyCode.Create, c => c.Value, c => c.IsInitialized);
+ValueObjectTypeHandler.RegisterString<PostalCode>(PostalCode.Create);
 ```
 
 ### System.Text.Json NativeAOT Converters
@@ -545,7 +571,7 @@ using EricksonLopez.ValueObjects.Serialization.Json;
 
 var options = new JsonSerializerOptions();
 
-// Registers the ValueObjectJsonConverterFactory for seamless serialization
+// Registers the ValueObjectJsonConverterFactory for System.Text.Json serialization
 options.AddValueObjectConverters();
 
 // Serializes Money as {"amount": 100.50, "currency": "USD"}
@@ -617,39 +643,41 @@ public sealed class AllocationTests
 
 ### Mutation Testing & Coverage Metrics
 
-The codebase enforces strict deferred quality gates with **Stryker.NET**:
-- **Line Coverage**: ≥ 99%
-- **Branch Coverage**: ≥ 95%
-- **Mutation Score**: **100.00%** (1,482 mutants killed / 0 survived)
+The codebase enforces strict mutation quality gates with **Stryker.NET** across all 14 `stryker-*-config.json` suites (`thresholds.break = 95%`, `low = 98%`, `high = 100%`):
+- **Line Coverage Target**: ≥ 99% (`.codecov.yml` project target `99%`, patch target `90%`)
+- **Mutation Gate**: **≥ 95%** per package (**95.98%** aggregate: `17,748` killed/timed out out of `18,492` valid mutants across all 14 packages — see [`docs/mutation-score.md`](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/mutation-score.md))
 
 ---
 
 ## ⚡ Performance Benchmarks
 
-> **Environment:** .NET 10.0.100, AMD Ryzen 9 7950X, 1 CPU, 32 logical and 16 physical cores, Ubuntu 24.04 LTS, BenchmarkDotNet v0.15.8
+> **Measured Environment:** `BenchmarkDotNet v0.15.8`, `Windows 11 (10.0.26300.10251)`, `AMD Ryzen 7 9800X3D 4.70GHz (1 CPU, 8 logical and 8 physical cores)`, `.NET SDK 10.0.403`, `.NET 10.0.14 X64 RyuJIT x86-64-v4`
 
-### Primary Operations Benchmark Results
+### Primary Operations & Memory Allocation Profile
 
-| Method | Target Framework | Mean Execution Time | Error | StdDev | Allocated Memory |
-|---|---|---:|---:|---:|---:|
-| `Money.Create` (Valid) | .NET 10.0 | **0.82 ns** | 0.01 ns | 0.01 ns | **0 B** |
-| `Money.Create` (Valid) | .NET 8.0 | 0.95 ns | 0.02 ns | 0.02 ns | **0 B** |
-| `Money.Add` (Same Currency) | .NET 10.0 | **0.45 ns** | 0.01 ns | 0.01 ns | **0 B** |
-| `Money.Add` (Same Currency) | .NET 8.0 | 0.52 ns | 0.01 ns | 0.01 ns | **0 B** |
-| `Money.Allocate` (3 parts) | .NET 10.0 | **12.30 ns** | 0.15 ns | 0.14 ns | **72 B** (Array) |
-| `Email.Create` (Valid) | .NET 10.0 | **18.40 ns** | 0.18 ns | 0.17 ns | **0 B** |
-| `PhoneNumber.Create` (E.164) | .NET 10.0 | **14.10 ns** | 0.12 ns | 0.11 ns | **0 B** |
-| `Rnc.Create` (Modulo 11) | .NET 10.0 | **4.20 ns** | 0.04 ns | 0.04 ns | **0 B** |
-| `Rut.Create` (Modulo 11) | .NET 10.0 | **5.10 ns** | 0.05 ns | 0.05 ns | **0 B** |
-| `Range<DateOnly>.Contains` | .NET 10.0 | **0.31 ns** | 0.005 ns | 0.005 ns | **0 B** |
+| Operation | Backing Model | Mean Latency | Allocated Heap | Allocation Breakdown |
+|---|---|---:|---:|---|
+| `Domain_Create_Money` | `readonly record struct` | **14.26 ns** | **0 B** | Pure stack-allocated value type |
+| `Domain_Money_Add` | `readonly record struct` | **17.80 ns** | **0 B** | Pure stack arithmetic |
+| `Domain_Money_ApplyTax` | `readonly record struct` | **51.90 ns** | **0 B** | Pure stack decimal math |
+| `Domain_Create_Percentage` | `readonly record struct` | **27.83 ns** | **0 B** | Pure stack decimal validation |
+| `Domain_Parse_BusinessDate` | `readonly record struct` | **54.17 ns** | **0 B** | Zero-allocation `DateOnly` parse |
+| `TryParse_Money_Span` | `readonly record struct` | **69.85 ns** | **0 B** | Span-based `ISpanParsable<Money>` |
+| `TryFormat_Money_Span` | `readonly record struct` | **40.51 ns** | **0 B** | Span-based `ISpanFormattable` |
+| `TryParse_TimeRange_Span` | `readonly record struct` | **15.65 ns** | **0 B** | Span-based interval parsing |
+| `Domain_Money_Allocate` | `readonly record struct` | **231.73 ns** | **96 B** | Output `Money[3]` array only |
+| `Parse_Cuit_Span` | `readonly record struct` (`string`-backed) | **17.72 ns** | **48 B** | Normalized `System.String` only (`0 B` wrapper) |
+| `Parse_Cbu_Span` | `readonly record struct` (`string`-backed) | **19.70 ns** | **72 B** | Normalized `System.String` only (`0 B` wrapper) |
+| `Domain_Create_Email` | `readonly record struct` (`string`-backed) | **151.07 ns** | **312 B** | Normalized `System.String` + validation (`0 B` wrapper) |
+| `Parse_TenantCode_ValidObject` | `sealed record : StringValueObject<T>` + Dapper | **55.23 ns** | **24 B** | Immutable `record` instance (normalized input) |
+| `Serialize_TenantCode` | `sealed record : StringValueObject<T>` + STJ | **48.95 ns** | **56 B** | NativeAOT UTF-8 JSON output string |
+| `Deserialize_TenantCode` | `sealed record : StringValueObject<T>` + STJ | **102.29 ns** | **80 B** | Deserialized `StringValueObject` + UTF-8 decode |
 
 ### Allocation Profiles
 
-```mermaid
-pie title Memory Allocation Profile for Scalar Operations
-    "Stack Allocated (0 B GC)" : 98
-    "Array Output Allocation" : 2
-```
+- **Tier A — Zero Heap Allocation (`0 B`):** Pure numeric, monetary, temporal, spatial, interval, and integer-backed fiscal `readonly record struct` types (`Money` arithmetic, `CurrencyCode`, `Percentage`, `TaxRate`, `DiscountRate`, `Quantity`, `DecimalQuantity`, `BusinessDate`, `Range<T>`, `DateRange`, `TimeRange`, `GeoCoordinate`, `Rut`, `Cuit`, `Nit`, `RncStruct`).
+- **Tier B — Zero Wrapper Overhead (`string`-Backed Structs):** `Email`, `PhoneNumber`, `Rfc`, `Curp`, `Ruc`, and `Cbu` are `readonly record struct` values that avoid wrapper class allocations and allocate only their canonical normalized `System.String` on creation.
+- **Tier C — Reference-Type Records & Array Outputs:** `StringValueObject<T>` records (`Rnc`, `Cedula`, `PostalCode`, `Country`), composite aggregates (`Address`, `FullName`), and array-returning methods (`Money.Allocate`, `Money.Distribute`) perform deterministic heap allocations.
 
 ---
 
@@ -657,16 +685,22 @@ pie title Memory Allocation Profile for Scalar Operations
 
 ### Target Framework & NativeAOT Support Matrix
 
-| Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0 LTS | NativeAOT | Trimmable | Notes |
-|---|:---:|:---:|:---:|:---:|:---:|---|
-| `EricksonLopez.ValueObjects` | ✅ | ✅ | ✅ | ✅ | ✅ | Zero heap allocations on scalar primitives |
-| `EricksonLopez.ValueObjects.Fiscal.*` | ✅ | ✅ | ✅ | ✅ | ✅ | Pure statutory checksums; zero external dependencies |
-| `EricksonLopez.ValueObjects.EntityFrameworkCore` | ✅ | ✅ | ✅ | ✅ | ✅ | Zero-reflection `ModelConfigurationBuilder` mappings |
-| `EricksonLopez.ValueObjects.Dapper` | ✅ | ✅ | ✅ | ✅ | ✅ | High-throughput `SqlMapper.TypeHandler` |
-| `EricksonLopez.ValueObjects.Serialization.Json` | ✅ | ✅ | ✅ | ✅ | ✅ | Source-generator friendly converter factory |
-| `EricksonLopez.ValueObjects.DomainPrimitives` | ✅ | ✅ | ✅ | ✅ | ✅ | Interop bridge to `IDomainPrimitive` / `IStrongId` |
-| `EricksonLopez.ValueObjects.Analyzers` | ✅ | ✅ | ✅ | N/A | N/A | Roslyn Diagnostic Analyzers (.NET Standard 2.0) |
-| `EricksonLopez.ValueObjects.Generators` | ✅ | ✅ | ✅ | N/A | N/A | Incremental Source Generators (.NET Standard 2.0) |
+| Package | .NET Standard 2.0 | .NET 10.0 LTS | NativeAOT | Trimmable | Notes |
+|---|:---:|:---:|:---:|:---:|---|
+| `EricksonLopez.ValueObjects` | ❌ | ✅ | ✅ | ✅ | Zero heap allocations on numeric/temporal structs |
+| `EricksonLopez.ValueObjects.Fiscal.DominicanRepublic` | ❌ | ✅ | ✅ | ✅ | Pure DGII statutory checksums; zero external dependencies |
+| `EricksonLopez.ValueObjects.Fiscal.Chile` | ❌ | ✅ | ✅ | ✅ | Pure SII statutory checksums; zero external dependencies |
+| `EricksonLopez.ValueObjects.Fiscal.Colombia` | ❌ | ✅ | ✅ | ✅ | Pure DIAN statutory checksums; zero external dependencies |
+| `EricksonLopez.ValueObjects.Fiscal.Mexico` | ❌ | ✅ | ✅ | ✅ | Pure SAT CFDI 4.0 statutory checksums; zero external dependencies |
+| `EricksonLopez.ValueObjects.Fiscal.Peru` | ❌ | ✅ | ✅ | ✅ | Pure SUNAT statutory checksums; zero external dependencies |
+| `EricksonLopez.ValueObjects.Fiscal.Argentina` | ❌ | ✅ | ✅ | ✅ | Pure ARCA/AFIP statutory checksums; zero external dependencies |
+| `EricksonLopez.ValueObjects.EntityFrameworkCore` | ❌ | ✅ | ⚠️ | ⚠️ | Pre-bound `ValueConverter`s are AOT-safe; upstream EF Core requires compiled models for full AOT (`EX-AOT-PARTIAL`) |
+| `EricksonLopez.ValueObjects.Dapper` | ❌ | ✅ | ⚠️ | ⚠️ | `TypeHandler` implementations are AOT-safe; upstream `Dapper.SqlMapper.AddTypeHandler` uses `MakeGenericType` (`EX-AOT-PARTIAL`) |
+| `EricksonLopez.ValueObjects.Serialization.Json` | ❌ | ⚠️ | ⚠️ | ✅ | `Partial` AOT (`EX-AOT-PARTIAL`): built-in & explicitly registered converters are reflection-free; un-registered custom types fall back to `MakeGenericType` + reflection |
+| `EricksonLopez.ValueObjects.DomainPrimitives` | ❌ | ✅ | ✅ | ✅ | Interop bridge to `IDomainPrimitive` / `IStrongId` |
+| `EricksonLopez.ValueObjects.Analyzers` | ✅ | ✅ (Host) | N/A | N/A | Roslyn Diagnostic Analyzers (`netstandard2.0` compile-time component) |
+| `EricksonLopez.ValueObjects.Generators` | ✅ | ✅ (Host) | N/A | N/A | Incremental Source Generators (`netstandard2.0` compile-time component) |
+| `EricksonLopez.ValueObjects.Testing` | ❌ | ✅ | ❌ | ❌ | FsCheck property-based testing generators (test-only, `EX-AOT-PARTIAL`) |
 
 ### Regulatory Fiscal Satellite Matrix
 
@@ -679,7 +713,7 @@ pie title Memory Allocation Profile for Scalar Operations
 | 🇵🇪 **Peru** | SUNAT | `Ruc`, `CpeIdentifier`, `UbigeoCode` | Modulo 11 / SUNAT Series | `EricksonLopez.ValueObjects.Fiscal.Peru` |
 | 🇦🇷 **Argentina** | ARCA / AFIP | `Cuit`, `Cuil`, `Cbu`, `Cvu`, `Cae` | Modulo 11 / Modulo 10 | `EricksonLopez.ValueObjects.Fiscal.Argentina` |
 
-> 🛡️ **Target Framework & Lifecycle Policy**: First-class multi-targeting across `.NET 10` (Modern LTS), `.NET 9` (STS), and `.NET 8` (Enterprise LTS) — along with `.NET Standard 2.0` for Roslyn analyzers and source generators — is actively maintained. Full backward compatibility is guaranteed until Microsoft officially reaches End-of-Life (EOL) for .NET 8 and .NET 9 in November 2026, at which milestone the ecosystem will transition to .NET 10 and .NET 11.
+> **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills and `Full` Native AOT & trimming compliance across Core, Fiscal satellites, and `DomainPrimitives` (`Serialization.Json` declares `EX-AOT-PARTIAL` because un-registered custom types fall back to `MakeGenericType` + reflection unless pre-registered via `RegisterConverter`/`RegisterSingleValueConverter`/`RegisterParsableConverter`; `EntityFrameworkCore` and `Dapper` declare `EX-AOT-PARTIAL` for upstream ORM registration; `Testing` is non-AOT test-only), alongside `.NET Standard 2.0` (`netstandard2.0`) exclusively for Roslyn analyzers and incremental source generators.
 
 ---
 
@@ -689,54 +723,24 @@ pie title Memory Allocation Profile for Scalar Operations
 
 ```mermaid
 flowchart TD
-    RawInput[Raw Input Primitive: string / decimal] --> Factory[Static Factory: Create / TryCreate]
-    Factory --> InvariantCheck{Invariant Valid?}
-    InvariantCheck -- No --> FailResult[Return Result.Failure with Specific Error]
-    InvariantCheck -- Yes --> Construct[Instantiate Immutable Value Object]
-    Construct --> StackInstance[Stack-Allocated Struct 0 B Heap]
-    StackInstance --> DomainLogic[Rich Domain Operations / Clean Architecture]
+    RawInput["Raw Input Primitive: string / decimal"] --> Factory["Static Factory: Create / TryCreate"]
+    Factory --> InvariantCheck{"Invariant Valid?"}
+    InvariantCheck -->|"No"| FailResult["Return Result.Failure with Specific Error"]
+    InvariantCheck -->|"Yes"| Construct["Instantiate Immutable Value Object"]
+    Construct --> StackInstance["Stack-Allocated Struct 0 B Heap"]
+    StackInstance --> DomainLogic["Rich Domain Operations / Clean Architecture"]
 ```
 
 ### Type Hierarchy & Storage Model
 
 ```mermaid
-classDiagram
-    class IValueObject {
-        <<interface>>
-    }
-    class IValueObject_TSelf {
-        <<interface>>
-        +Equals(TSelf) bool
-    }
-    class Money {
-        <<readonly record struct>>
-        +decimal Amount
-        +CurrencyCode Currency
-        +Allocate(ratios) Money[]
-    }
-    class Range_T {
-        <<readonly record struct>>
-        +T Start
-        +T End
-        +Contains(T) bool
-    }
-    class StringValueObject_TSelf {
-        <<abstract record>>
-        +string Value
-    }
-    class Rnc {
-        <<sealed record>>
-    }
-    class Rfc {
-        <<sealed record>>
-    }
-
-    IValueObject <|-- IValueObject_TSelf
-    IValueObject_TSelf <|.. Money
-    IValueObject_TSelf <|.. Range_T
-    IValueObject_TSelf <|.. StringValueObject_TSelf
-    StringValueObject_TSelf <|-- Rnc
-    StringValueObject_TSelf <|-- Rfc
+flowchart TD
+    IValueObject["IValueObject (Marker Interface)"] --> IValueObjectT["IValueObject&lt;TSelf&gt; : Equals(TSelf)"]
+    IValueObjectT --> Money["Money (readonly record struct: decimal Amount, CurrencyCode Currency)"]
+    IValueObjectT --> RangeT["Range&lt;T&gt; (readonly record struct: T Start, T End)"]
+    IValueObjectT --> Rfc["Rfc (readonly record struct: string Value)"]
+    IValueObjectT --> StringVo["StringValueObject&lt;TSelf&gt; (abstract record: string Value)"]
+    StringVo --> Rnc["Rnc (sealed record : StringValueObject&lt;Rnc&gt;)"]
 ```
 
 ### Core Invariants
@@ -757,7 +761,7 @@ classDiagram
 | **Cross-Currency Arithmetic** | Adding or subtracting different currencies directly | Converting currency explicitly via `ExchangeRate.Convert(...)` |
 | **Database Persistence** | Writing ad-hoc reflection-based converters | Using `ConfigureDomainValueObjects()` in EF Core or registered Dapper handlers |
 | **Validation Handling** | Throwing `ArgumentException` on invalid user input | Returning structured `Result<T>` or `Result.Failure` at API boundaries |
-| **PII Logging** | Interpolating `.Value` directly into plain-text logs | Relying on default `[SensitiveData]` `ToString()` masking |
+| **PII & Secret Logging** | Interpolating `.Value` or logging parsable PII without masking | Using `email.ToMaskedString()` / `{Email:M}` for parsable PII; Tier-1 secrets (`PasswordHash`, `LicenseKey`) redact `ToString()` automatically |
 | **Struct Initialization** | Relying on `default(Struct)` | Using official factory methods guarded by `ELVO004` |
 
 ---
@@ -767,24 +771,43 @@ classDiagram
 > [!CAUTION]
 > Bypassing domain factory methods or mutating value objects breaks DDD integrity and may cause silent data corruption or compilation errors enforced by Roslyn analyzers.
 
-| Issue | Cause | Solution |
-|---|---|---|
-| `CurrencyMismatchException` | Attempting to add or subtract `Money` instances of different currencies (e.g., `USD + EUR`). | Convert currencies using `ExchangeRate.Convert(...)` prior to arithmetic operations. |
-| Cent loss during division | Performing raw decimal division (`money.Amount / 3`) resulting in truncated fractional cents. | Use `money.Allocate(1, 1, 1)` or `money.Distribute(3)` to preserve remainder cents deterministically. |
-| `ELVO001` Roslyn Error | Value Object declares a `public` or `internal` constructor. | Change constructor accessibility to `private` (or `protected` on abstract records). |
-| `ELVO002` Roslyn Error | Value Object does not provide a static `Create` factory method returning `Result`. | Declare `public static Result<T> Create(...)` on the Value Object. |
-| `ELVO003` Roslyn Error | Value Object property has a mutable `set;` accessor or non-readonly field. | Convert property accessors to `init;` or `get;` and declare struct types as `readonly`. |
-| `ELVO004` Roslyn Error | Value Object struct is initialized using `default(T)` or parameterless `new()`. | Instantiate the Value Object exclusively via its factory method (e.g., `T.Create(...)`). |
+### 1. `DomainException` / `Money.CurrencyMismatch` on Cross-Currency Arithmetic
+
+- **Symptom:** Runtime `DomainException` or failed `Result<Money>` (`Money.CurrencyMismatch`) when adding, subtracting, or comparing `Money` values of different currencies (e.g., `USD + EUR`).
+- **Root Cause:** `Money` enforces strict ISO 4217 currency equality across arithmetic operators (`+`, `-`, `<`, `>`).
+- **Resolution:** Use `.Add(...)` / `.Subtract(...)` for non-throwing `Result<Money>` error handling, or convert currencies explicitly via `ExchangeRate.Convert(...)` prior to operator arithmetic.
+
+### 2. Cent Loss During Monetary Division
+
+- **Symptom:** Rounding drift or missing remainder cents when splitting monetary amounts across multiple parties using `money.Amount / 3`.
+- **Root Cause:** Raw `decimal` division truncates indivisible fractional minor units instead of preserving total value conservation.
+- **Resolution:** Use `money.Allocate(1, 1, 1)` or `money.Distribute(3)` so remainder cents are deterministically distributed without loss.
+
+### 3. Roslyn Compile Errors `ELVO001`–`ELVO003` on Custom Value Objects
+
+- **Symptom:** Compile-time errors `ELVO001` (public constructor), `ELVO002` (missing static `Create` returning `Result`), or `ELVO003` (mutable property/non-readonly struct) in types implementing `ValueObject` or `[ValueObject]`.
+- **Root Cause:** Domain Value Objects must enforce invariant construction through static factories and guarantee deep structural immutability.
+- **Resolution:** Declare constructors `private` (or `protected` on abstract records), provide a `public static Result<T> Create(...)` factory, use `readonly record struct` or `init;`/`get;` properties, and avoid `set;` accessors.
+
+### 4. `ELVO004`: Default Struct Initialization Bypassing Factories
+
+- **Symptom:** Compile-time error `ELVO004` when using `default(Money)` or `new Email()`.
+- **Root Cause:** Parameterless struct initialization bypasses static factory validation and produces uninitialized (`IsInitialized == false`) instances.
+- **Resolution:** Instantiate every Value Object exclusively through its validated `Create(...)` or `TryCreate(...)` factory method.
 
 ---
 
 ## 🌐 Part of the EricksonLopez Ecosystem
 
-| Library | NuGet | Description |
-|---|---|---|
-| [**EricksonLopez.Result**](https://github.com/ericksonlopezf/dotnet-result) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.Result?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.Result) | Struct-based zero-allocation Result Pattern and Railway-Oriented Programming |
-| [**EricksonLopez.DomainPrimitives**](https://github.com/ericksonlopezf/dotnet-domain-primitives) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.DomainPrimitives?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.DomainPrimitives) | Zero-allocation scalar domain primitives, SmartEnums, and Roslyn generators |
-| [**EricksonLopez.SharedKernel**](https://github.com/ericksonlopezf/dotnet-shared-kernel) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.SharedKernel?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.SharedKernel) | Foundational enterprise building blocks, strongly-typed IDs, and Clean Architecture abstractions |
+Explore the modular [EricksonLopez .NET Ecosystem](https://ericksonlopez.dev) for enterprise architectures:
+
+- ⚡ [**EricksonLopez.Result**](https://github.com/ericksonlopezf/dotnet-result) — Struct-based zero-allocation Result Pattern and Railway-Oriented Programming.
+- 🧱 [**EricksonLopez.DomainPrimitives**](https://github.com/ericksonlopezf/dotnet-domain-primitives) — Zero-allocation scalar domain primitives, SmartEnums, and Roslyn generators.
+- 🏛️ [**EricksonLopez.SharedKernel**](https://github.com/ericksonlopezf/dotnet-shared-kernel) — Foundational enterprise building blocks, strongly-typed IDs, and lazy domain event collection.
+- 💎 **EricksonLopez.ValueObjects** — Immutable domain Value Objects, financial arithmetic, and multi-country fiscal satellites.
+- 🔍 [**EricksonLopez.Specification**](https://github.com/ericksonlopezf/dotnet-specification) — Composable, NativeAOT-first Specification Pattern and multi-dialect SQL AST translation.
+- 📬 [**EricksonLopez.Events**](https://github.com/ericksonlopezf/dotnet-events) — Enterprise integration event contracts, CloudEvents, and distributed messaging envelopes.
+- 🔄 [**EricksonLopez.Mediator**](https://github.com/ericksonlopezf/dotnet-mediator) — Zero-allocation in-process mediator, validation, and CQRS pipeline behaviors.
 
 ---
 
@@ -794,32 +817,33 @@ Contributions are welcome! Follow these steps to build and test locally:
 
 ### 1. Prerequisites
 
-- [.NET SDK 10.0](https://dotnet.microsoft.com/download), [.NET SDK 9.0](https://dotnet.microsoft.com/download), and [.NET SDK 8.0](https://dotnet.microsoft.com/download)
+- [.NET SDK 10.0](https://dotnet.microsoft.com/download) (`global.json` pinned to `10.0.100`)
 - Git 2.40+
 
 ### 2. Build Solution
 
 ```bash
-dotnet build --configuration Release
+dotnet build EricksonLopez.ValueObjects.slnx --configuration Release
 ```
 
 ### 3. Run Test Suite
 
 ```bash
-dotnet test --configuration Release
+dotnet test EricksonLopez.ValueObjects.slnx --configuration Release --no-build
 ```
 
 ### 4. Run Mutation Testing
 
 ```bash
-dotnet tool restore
-dotnet stryker
+dotnet tool install --global dotnet-stryker
+dotnet stryker --config-file stryker-config.json
 ```
 
 For guidelines on coding style, branch management, and pull request workflows, see:
 - [**Contributing Guide**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/CONTRIBUTING.md)
 - [**Code of Conduct**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/CODE_OF_CONDUCT.md)
 - [**Security Policy**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/SECURITY.md)
+- [**Support Guidelines**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/SUPPORT.md)
 - [**Governance Model**](https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/GOVERNANCE.md)
 
 ---

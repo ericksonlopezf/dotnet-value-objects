@@ -13,7 +13,7 @@ public sealed class PointOfSaleTests
     [Theory]
     [InlineData(1, "00001")]
     [InlineData(42, "00042")]
-    [InlineData(99999, "99999")]
+    [InlineData(99998, "99998")]
     public void Create_ValidInt_FormatsCorrectly(int value, string expectedFormatted)
     {
         var pos = PointOfSale.Create(value).Value;
@@ -26,7 +26,7 @@ public sealed class PointOfSaleTests
     [Theory]
     [InlineData("1", 1)]
     [InlineData("00042", 42)]
-    [InlineData("99999", 99999)]
+    [InlineData("99998", 99998)]
     public void Create_ValidString_Succeeds(string input, int expectedValue)
     {
         var result = PointOfSale.Create(input);
@@ -38,6 +38,7 @@ public sealed class PointOfSaleTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
+    [InlineData(99_999)]
     [InlineData(100_000)]
     public void Create_OutOfRange_ReturnsOutOfRangeError(int invalid)
     {
@@ -105,6 +106,13 @@ public sealed class PointOfSaleTests
             (x, y) => x <= y,
             (x, y) => x > y,
             (x, y) => x >= y);
+    }
+
+    [Fact]
+    public void IsInitialized_BehavesCorrectly()
+    {
+        PointOfSale.Create(1).Value.IsInitialized.Should().BeTrue();
+        default(PointOfSale).IsInitialized.Should().BeFalse();
     }
 }
 

@@ -11,20 +11,38 @@ namespace EricksonLopez.ValueObjects.DomainPrimitives;
 public static class DomainPrimitiveErrorExtensions
 {
     /// <summary>
-    /// Converts a <see cref="PrimitiveError"/> into an <see cref="Error"/>, or returns <see langword="null"/> if <paramref name="primitiveError"/> represents <see cref="PrimitiveError.None"/>.
+    /// Converts a <see cref="PrimitiveError"/> into a validation <see cref="Error"/>, or returns <see langword="null"/> if <paramref name="primitiveError"/> represents <see cref="PrimitiveError.None"/>.
     /// </summary>
     /// <param name="primitiveError">The primitive error to convert.</param>
     /// <returns>The corresponding <see cref="Error"/>, or <see langword="null"/> if no error occurred.</returns>
-    public static Error? ToError(this PrimitiveError primitiveError)
+    public static Error? ToError(this PrimitiveError primitiveError) =>
+        primitiveError.ToError(ErrorType.Validation);
+
+    /// <summary>
+    /// Converts a <see cref="PrimitiveError"/> into an <see cref="Error"/> with the specified <paramref name="errorType"/>, or returns <see langword="null"/> if <paramref name="primitiveError"/> represents <see cref="PrimitiveError.None"/>.
+    /// </summary>
+    /// <param name="primitiveError">The primitive error to convert.</param>
+    /// <param name="errorType">The semantic <see cref="ErrorType"/> to assign to the resulting <see cref="Error"/>.</param>
+    /// <returns>The corresponding <see cref="Error"/>, or <see langword="null"/> if no error occurred.</returns>
+    public static Error? ToError(this PrimitiveError primitiveError, ErrorType errorType)
     {
-        if (!primitiveError.IsError)
+        string? code = primitiveError.Code;
+        if (code is null && !string.IsNullOrWhiteSpace(primitiveError.Message))
+        {
+            code = "VALIDATION_ERROR";
+        }
+        else if (!primitiveError.IsError || string.IsNullOrWhiteSpace(code))
         {
             return null;
         }
 
-        return Error.Validation(
-            primitiveError.Code!,
-            primitiveError.Message ?? "A domain primitive validation error occurred.");
+        string description = !string.IsNullOrWhiteSpace(primitiveError.Message)
+            ? primitiveError.Message
+            : "A domain primitive validation error occurred.";
+
+        return Error.Create(code, description)
+            .WithType(errorType)
+            .Build();
     }
 
     /// <summary>
@@ -34,7 +52,7 @@ public static class DomainPrimitiveErrorExtensions
     /// <returns>The corresponding <see cref="PrimitiveError"/>.</returns>
     public static PrimitiveError ToPrimitiveError(this Error? error)
     {
-        if (error is null)
+        if (error is null || string.Equals(error.Code, Error.None.Code, StringComparison.Ordinal))
         {
             return PrimitiveError.None;
         }

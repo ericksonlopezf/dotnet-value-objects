@@ -16,10 +16,10 @@ public sealed class CompanyNameTests
     [Fact]
     public void CompanyName_ValidName_ShouldSucceed()
     {
-        var result = CompanyName.Create("Jeiyel Technology, S.R.L.");
+        var result = CompanyName.Create("Contoso Technology, S.R.L.");
         result.IsSuccess.Should().BeTrue();
-        result.Value.Value.Should().Be("Jeiyel Technology, S.R.L.");
-        result.Value.ToString().Should().Be("Jeiyel Technology, S.R.L.");
+        result.Value.Value.Should().Be("Contoso Technology, S.R.L.");
+        result.Value.ToString().Should().Be("Contoso Technology, S.R.L.");
     }
 
     [Fact]

@@ -27,9 +27,9 @@ body:
     attributes:
       label: Target Framework
       options:
-        - .NET 10.0
-        - .NET 9.0
-        - .NET 8.0
+        - .NET 10.0 (v3.0.0 LTS)
+        - .NET 9.0 (v2.0.0 legacy)
+        - .NET 8.0 (v2.0.0 legacy)
     validations:
       required: true
   - type: checkboxes

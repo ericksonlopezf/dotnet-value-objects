@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using EricksonLopez.Result;
 
@@ -9,18 +10,30 @@ namespace EricksonLopez.ValueObjects;
 /// Represents a bounded percentage value between 0 and 100 inclusive.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>Caution on Value Type Defaults:</b> As a value type (<c>readonly record struct</c>), C# permits
+/// Caution on value type defaults: as a value type (<c>readonly record struct</c>), C# permits
 /// uninitialized instances via <c>default(Percentage)</c>. While its value is 0%, always favor explicit creation
 /// via <see cref="Create(decimal)"/>, <see cref="FromFraction(decimal)"/>, or <see cref="Zero"/> to express intent.
-/// </para>
 /// </remarks>
-public readonly record struct Percentage : IValueObject<Percentage>, IComparable<Percentage>, IComparable, IParsable<Percentage>, ISpanParsable<Percentage>, IFormattable, ISpanFormattable
+public readonly record struct Percentage :
+    IValueObject<Percentage>,
+    IComparable<Percentage>,
+    IComparable,
+    IFormattable,
+    IParsable<Percentage>,
+    ISpanParsable<Percentage>,
+    ISpanFormattable
 {
     /// <summary>
     /// Gets the numerical percentage value between 0 and 100.
     /// </summary>
     public decimal Value { get; }
+
+    private readonly bool _isInitialized;
+
+    /// <summary>
+    /// Gets a value indicating whether this <see cref="Percentage"/> instance was initialized through a factory rather than <c>default(Percentage)</c>.
+    /// </summary>
+    public bool IsInitialized => _isInitialized;
 
     /// <summary>
     /// Gets the fractional representation of the percentage (value divided by 100).
@@ -30,7 +43,7 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     /// <summary>
     /// Gets the fractional representation of the percentage.
     /// </summary>
-    /// <remarks>This property is an alias of <see cref="Fraction"/> provided for fluent readability.</remarks>
+    /// <remarks>Provided as a fluent alias for <see cref="Fraction"/>.</remarks>
     public decimal AsFraction => Fraction;
 
     /// <summary>
@@ -50,7 +63,8 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
 
     private Percentage(decimal value)
     {
-        Value = value;
+        Value = value == 0m ? 0m : value;
+        _isInitialized = true;
     }
 
     /// <summary>
@@ -71,8 +85,16 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     /// </summary>
     /// <param name="fraction">The fraction multiplier between 0.0 and 1.0.</param>
     /// <returns>A successful <see cref="Result{T}"/> containing the validated percentage, or a validation failure.</returns>
-    public static Result<Percentage> FromFraction(decimal fraction) =>
-        Create(fraction * 100m);
+    public static Result<Percentage> FromFraction(decimal fraction)
+    {
+        if (fraction is < 0m or > 1m)
+        {
+            return Result<Percentage>.Failure(Error.Validation(
+                "Percentage.OutOfRange", "Percentage must be between 0 and 100."));
+        }
+
+        return Create(fraction * 100m);
+    }
 
     /// <summary>
     /// Validates that a decimal percentage value falls between 0 and 100 with at most 6 decimal places.
@@ -100,7 +122,11 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     /// </summary>
     /// <param name="baseAmount">The base amount to apply the percentage to.</param>
     /// <returns>The calculated portion rounded to 6 decimal places.</returns>
-    public decimal ApplyTo(decimal baseAmount) => Math.Round(baseAmount * Fraction, 6);
+    public decimal ApplyTo(decimal baseAmount)
+    {
+        decimal share = Math.Round(baseAmount * Fraction, 6);
+        return share == 0m ? 0m : share;
+    }
 
     /// <summary>
     /// Gets a value indicating whether the percentage is zero.
@@ -112,12 +138,34 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     /// </summary>
     /// <param name="other">The other percentage to compare against.</param>
     /// <returns>A value indicating the relative order of the percentages being compared.</returns>
-    public int CompareTo(Percentage other) => Value.CompareTo(other.Value);
+    public int CompareTo(Percentage other)
+    {
+        if (!_isInitialized)
+        {
+            return other._isInitialized ? -1 : 0;
+        }
+
+        if (!other._isInitialized)
+        {
+            return 1;
+        }
+
+        return Value.CompareTo(other.Value);
+    }
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="Percentage"/></exception>
-    public int CompareTo(object? obj) =>
-        obj is Percentage other ? CompareTo(other) : throw new ArgumentException("Object is not a Percentage", nameof(obj));
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="Percentage"/>.</exception>
+    public int CompareTo(object? obj)
+    {
+        if (obj is null)
+        {
+            return 1;
+        }
+
+        return obj is Percentage other
+            ? CompareTo(other)
+            : throw new ArgumentException("Object is not a Percentage", nameof(obj));
+    }
 
     /// <summary>
     /// Determines whether the left percentage is less than the right percentage.
@@ -156,11 +204,26 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
 
     /// <inheritdoc cref="IFormattable.ToString(string?, IFormatProvider?)"/>
     public string ToString(string? format, IFormatProvider? formatProvider) =>
-        $"{Value.ToString(format, formatProvider ?? CultureInfo.InvariantCulture)}%";
+        _isInitialized
+            ? $"{Value.ToString(format, formatProvider ?? CultureInfo.InvariantCulture)}%"
+            : string.Empty;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Attempts to format the value of the current percentage instance into the provided character span.
+    /// </summary>
+    /// <param name="destination">The destination character span.</param>
+    /// <param name="charsWritten">When this method returns, contains the number of characters written.</param>
+    /// <param name="format">The numeric format specifier.</param>
+    /// <param name="provider">An optional format provider.</param>
+    /// <returns><see langword="true"/> if formatting succeeded; otherwise, <see langword="false"/>.</returns>
     public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
     {
+        if (!_isInitialized)
+        {
+            charsWritten = 0;
+            return true;
+        }
+
         if (!Value.TryFormat(destination, out int valChars, format, provider ?? CultureInfo.InvariantCulture))
         {
             charsWritten = 0;
@@ -184,12 +247,13 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="Percentage"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid percentage format</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid percentage format.</exception>
     public static Percentage Parse(string s, IFormatProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(s);
-        string cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
+        ReadOnlySpan<char> cleaned = s.AsSpan().Trim().TrimEnd('%').Trim();
+        if (!cleaned.IsEmpty && decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
         {
             var result = Create(val);
             if (result.IsSuccess) return result.Value;
@@ -206,27 +270,15 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     /// <param name="provider">An optional format provider.</param>
     /// <param name="result">When this method returns, contains the parsed percentage if successful; otherwise, default.</param>
     /// <returns><see langword="true"/> if parsed successfully; otherwise, <see langword="false"/>.</returns>
-    public static bool TryParse(string? s, IFormatProvider? provider, out Percentage result)
+    public static bool TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, out Percentage result)
     {
-        if (string.IsNullOrWhiteSpace(s))
+        if (s is null)
         {
             result = default;
             return false;
         }
 
-        string cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
-        {
-            var res = Create(val);
-            if (res.IsSuccess)
-            {
-                result = res.Value;
-                return true;
-            }
-        }
-
-        result = default;
-        return false;
+        return TryParse(s.AsSpan(), provider, out result);
     }
 
     /// <summary>
@@ -235,11 +287,11 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="Percentage"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid percentage format</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid percentage format.</exception>
     public static Percentage Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
     {
         var cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
+        if (!cleaned.IsEmpty && decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
         {
             var result = Create(val);
             if (result.IsSuccess) return result.Value;
@@ -259,7 +311,7 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out Percentage result)
     {
         var cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
+        if (!cleaned.IsEmpty && decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
         {
             var res = Create(val);
             if (res.IsSuccess)
@@ -273,4 +325,3 @@ public readonly record struct Percentage : IValueObject<Percentage>, IComparable
         return false;
     }
 }
-

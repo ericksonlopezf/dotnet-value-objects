@@ -27,7 +27,7 @@ public sealed class SunatProductCodeTests
     [Theory]
     [InlineData("1010150")] // 7 digits
     [InlineData("101015011")] // 9 digits
-    [InlineData("")]
+    [InlineData("PROD-001")] // 8-char alphanumeric internal SKU
     public void Create_InvalidLength_Before2027_PermissiveFallback(string code)
     {
         var dateBefore2027 = new DateOnly(2026, 12, 31);
@@ -35,6 +35,19 @@ public sealed class SunatProductCodeTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Code.Should().Be(code.Trim());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void Create_EmptyOrWhitespace_Before2027_ReturnsFailure(string? code)
+    {
+        var dateBefore2027 = new DateOnly(2026, 12, 31);
+        var result = SunatProductCode.Create(code, dateBefore2027);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("SunatProductCode.Required");
     }
 
     [Theory]
@@ -53,6 +66,8 @@ public sealed class SunatProductCodeTests
     [Theory]
     [InlineData("1010150A")]
     [InlineData("ABCD5678")]
+    [InlineData("١٠١٠١٥٠١")]
+    [InlineData("１０١٠１５０１")]
     public void Create_InvalidCharacters_ReturnsFailure(string code)
     {
         var result = SunatProductCode.Create(code);
@@ -118,6 +133,52 @@ public sealed class SunatProductCodeTests
 
         Action invalidParseSpan = () => SunatProductCode.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
         invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid SunatProductCode: 'invalid'.");
+    }
+
+    [Fact]
+    public void Create_Before2027_LengthGreaterThan50_ReturnsInvalidLengthError()
+    {
+        var longInput = new string('A', 51);
+        var result = SunatProductCode.Create(longInput, new DateOnly(2026, 12, 31));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("SunatProductCode.TooLong");
+    }
+
+    [Theory]
+    [InlineData("1234\056")]
+    [InlineData("1234\r\n56")]
+    [InlineData("1234\t56")]
+    [InlineData("1234\u001b56")]
+    public void Create_Before2027_ControlCharacters_ReturnsInvalidCharactersError(string input)
+    {
+        var result = SunatProductCode.Create(input, new DateOnly(2026, 12, 31));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("SunatProductCode.InvalidCharacters");
+    }
+
+    [Theory]
+    [InlineData("PROD\u202E1")]
+    [InlineData("1234\u200B56")]
+    [InlineData("SKU\u200C99")]
+    [InlineData("SKU\u037899")]
+    [InlineData("ITEM\u088F01")]
+    public void Create_Before2027_InvisibleUnicode_ReturnsInvalidCharactersError(string input)
+    {
+        var result = SunatProductCode.Create(input, new DateOnly(2026, 12, 31));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("SunatProductCode.InvalidCharacters");
+    }
+
+
+    [Fact]
+    public void Default_State_NullSafe()
+    {
+        var defaultInstance = default(SunatProductCode);
+        defaultInstance.Code.Should().Be(string.Empty);
+        defaultInstance.ToString().Should().Be(string.Empty);
     }
 }
 

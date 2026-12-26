@@ -7,14 +7,12 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Generic description Value Object for entities across all bounded contexts.
-/// Suitable for product descriptions, task descriptions, meeting summaries, etc.
-/// Accepts any printable content; whitespace is collapsed.
-///
-/// <para><b>Rules:</b> Required, 1–1000 chars, whitespace collapsed, no control characters.</para>
-/// <para><b>Used by:</b> ERP, POS, E-Invoicing, Payroll, Inventory, Manufacturing, CRM, HR,
-/// Property Management, Tasks, Financial, Donations, SaaS</para>
+/// Represents a generic text description Value Object for entities across bounded contexts,
+/// suitable for product descriptions, task descriptions, and summaries.
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 1–1000 characters, whitespace collapsed, and no control characters.</para>
+/// </remarks>
 public sealed record Description : StringValueObject<Description>
 {
     private Description(string value) : base(value) { }

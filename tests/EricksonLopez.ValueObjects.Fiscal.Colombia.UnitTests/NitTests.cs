@@ -33,7 +33,7 @@ public sealed class NitTests
     [Theory]
     [InlineData(0L)]
     [InlineData(-1L)]
-    [InlineData(999_999L)]
+    [InlineData(99_999L)]
     [InlineData(1_000_000_000_000_000L)]
     [InlineData(-1000000L)]
     public void Create_FromLongOutOfRange_ReturnsError(long baseNumber)
@@ -51,9 +51,7 @@ public sealed class NitTests
     [InlineData("900254334-1", 900254334L, (byte)1)]
     [InlineData("1000000-4", 1000000L, (byte)4)]
     [InlineData("999999999999999-2", 999999999999999L, (byte)2)]
-    [InlineData("830099999", 830099999L, (byte)9)]
-    [InlineData("1000000", 1000000L, (byte)4)]
-    [InlineData("999999999999999", 999999999999999L, (byte)2)]
+    [InlineData("830.099.999-9", 830099999L, (byte)9)]
     [InlineData("  830099999-9  ", 830099999L, (byte)9)]
     public void Create_FromValidString_Succeeds(string input, long expectedBase, byte expectedDv)
     {
@@ -92,7 +90,18 @@ public sealed class NitTests
     }
 
     [Theory]
-    [InlineData("999999-1")]
+    [InlineData("830099999")]
+    [InlineData("1000000")]
+    public void Create_WithoutHyphen_ReturnsInvalidFormatError(string input)
+    {
+        var result = Nit.Create(input);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Nit.InvalidFormat");
+    }
+
+    [Theory]
+    [InlineData("99999-1")]
     [InlineData("1000000000000000-1")]
     [InlineData("0-0")]
     public void Create_StringOutOfRange_ReturnsError(string input)
@@ -163,10 +172,10 @@ public sealed class NitTests
         tryRes2.BaseNumber.Should().Be(830099999L);
 
         Action invalidParseStr = () => Nit.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid NIT: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("The NIT contains invalid characters.");
 
         Action invalidParseSpan = () => Nit.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid NIT: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("The NIT contains invalid characters.");
 
         Nit.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Nit));

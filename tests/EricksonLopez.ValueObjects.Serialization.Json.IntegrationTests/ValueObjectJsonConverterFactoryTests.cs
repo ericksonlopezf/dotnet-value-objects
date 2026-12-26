@@ -4,11 +4,18 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AwesomeAssertions;
 using EricksonLopez.ValueObjects;
+using EricksonLopez.ValueObjects.Fiscal.Argentina;
+using EricksonLopez.ValueObjects.Fiscal.Chile;
+using EricksonLopez.ValueObjects.Fiscal.Colombia;
+using EricksonLopez.ValueObjects.Fiscal.DominicanRepublic;
+using EricksonLopez.ValueObjects.Fiscal.Mexico;
+using EricksonLopez.ValueObjects.Fiscal.Peru;
 using EricksonLopez.ValueObjects.Serialization.Json;
 using Xunit;
 
 namespace EricksonLopez.ValueObjects.Serialization.Json.IntegrationTests;
 
+[Collection("ValueObjectJsonConverterFactoryCache")]
 public sealed class ValueObjectJsonConverterFactoryTests
 {
     private readonly JsonSerializerOptions _options;
@@ -195,7 +202,7 @@ public sealed class ValueObjectJsonConverterFactoryTests
     public void Country_SingleValueObject_InvalidValue_ThrowsJsonException()
     {
         Action act = () => JsonSerializer.Deserialize<Country>("\"INVALID_LONG_CODE\"", _options);
-        act.Should().Throw<JsonException>();
+        act.Should().Throw<JsonException>().Which.Message.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -235,17 +242,46 @@ public sealed class ValueObjectJsonConverterFactoryTests
         deserialized.Should().Be(range);
     }
 
-    [Fact]
-    public void CurrencyCode_NullOrWhitespace_HandlesDefaults()
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    [InlineData("\"   \"")]
+    [InlineData("\"INVALID\"")]
+    [InlineData("123")]
+    [InlineData("{}")]
+    public void CurrencyCode_InvalidOrNullOrWhitespace_ThrowsJsonException(string json)
     {
-        var fromNull = JsonSerializer.Deserialize<CurrencyCode>("null", _options);
-        fromNull.IsInitialized.Should().BeFalse();
+        Action act = () => JsonSerializer.Deserialize<CurrencyCode>(json, _options);
+        act.Should().Throw<JsonException>().Which.Message.Should().NotBeNullOrWhiteSpace();
+    }
 
-        var fromEmpty = JsonSerializer.Deserialize<CurrencyCode>("\"\"", _options);
-        fromEmpty.IsInitialized.Should().BeFalse();
+    [Fact]
+    public void CurrencyCode_DefaultValue_ThrowsJsonException()
+    {
+        Action act = () => JsonSerializer.Serialize(default(CurrencyCode), _options);
+        act.Should().Throw<JsonException>()
+            .WithMessage("*uninitialized*");
+    }
 
-        string serializedDefault = JsonSerializer.Serialize(default(CurrencyCode), _options);
-        serializedDefault.Should().Be("null");
+    [Fact]
+    public void CompositeValueObject_NullTokenOnStruct_ThrowsJsonException()
+    {
+        // DocumentReference is a non-nullable struct; deserializing "null" must throw JsonException
+        Action actDocRef = () => JsonSerializer.Deserialize<EricksonLopez.ValueObjects.Fiscal.Chile.DocumentReference>("null", _options);
+        actDocRef.Should().Throw<JsonException>()
+            .WithMessage("*Cannot deserialize null into non-nullable struct 'DocumentReference'*");
+    }
+
+    [Fact]
+    public void CompositeValueObject_NullTokenOnReferenceType_ReturnsNull()
+    {
+        // EcfInformationalSubtotal is a class; deserializing "null" safely yields null
+        var subtotal = JsonSerializer.Deserialize<EricksonLopez.ValueObjects.Fiscal.DominicanRepublic.EcfInformationalSubtotal>("null", _options);
+        subtotal.Should().BeNull();
+
+        // EcfAuthSeed is a class; deserializing "null" safely yields null
+        var seed = JsonSerializer.Deserialize<EricksonLopez.ValueObjects.Fiscal.DominicanRepublic.EcfAuthSeed>("null", _options);
+        seed.Should().BeNull();
     }
 
     [Fact]
@@ -342,9 +378,9 @@ public sealed class ValueObjectJsonConverterFactoryTests
         using var stream1 = new System.IO.MemoryStream();
         using (var writer1 = new Utf8JsonWriter(stream1))
         {
-            currConv.Write(writer1, default, _options);
+            Action actCurrDefault = () => currConv.Write(writer1, default, _options);
+            actCurrDefault.Should().Throw<JsonException>().Which.Message.Should().NotBeNullOrWhiteSpace();
         }
-        System.Text.Encoding.UTF8.GetString(stream1.ToArray()).Should().Be("null");
 
         // Parsable inner converter
         var parsableConv = (JsonConverter<Email>)factory.CreateConverter(typeof(Email), _options)!;
@@ -384,9 +420,15 @@ public sealed class ValueObjectJsonConverterFactoryTests
     [Fact]
     public void Money_EdgeCasesAndErrors_HandledCorrectly()
     {
-        // Empty string -> default
-        var fromEmpty = JsonSerializer.Deserialize<Money>("\"\"", _options);
-        fromEmpty.Should().Be(default);
+        // Empty string -> throws JsonException
+        Action actEmpty = () => JsonSerializer.Deserialize<Money>("\"\"", _options);
+        actEmpty.Should().Throw<JsonException>().Which.Message.Should().NotBeNullOrWhiteSpace();
+
+        Action actWhitespace = () => JsonSerializer.Deserialize<Money>("\"   \"", _options);
+        actWhitespace.Should().Throw<JsonException>().Which.Message.Should().NotBeNullOrWhiteSpace();
+
+        Action actInvalid = () => JsonSerializer.Deserialize<Money>("\"INVALID\"", _options);
+        actInvalid.Should().Throw<JsonException>().Which.Message.Should().NotBeNullOrWhiteSpace();
 
         // Invalid JSON token (array instead of object or string)
         Action actArray = () => JsonSerializer.Deserialize<Money>("[1, 2]", _options);

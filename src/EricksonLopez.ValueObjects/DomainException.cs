@@ -30,7 +30,7 @@ public sealed class DomainException : Exception
     /// </summary>
     /// <param name="condition">The condition to evaluate.</param>
     /// <param name="message">The message to include in the exception if thrown.</param>
-    /// <exception cref="DomainException"><paramref name="condition"/> is <see langword="true"/></exception>
+    /// <exception cref="DomainException"><paramref name="condition"/> is <see langword="true"/>.</exception>
     public static void ThrowIf(bool condition, string message)
     {
         if (condition) throw new DomainException(message);

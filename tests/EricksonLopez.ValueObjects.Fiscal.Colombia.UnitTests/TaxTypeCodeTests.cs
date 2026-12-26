@@ -13,10 +13,13 @@ public sealed class TaxTypeCodeTests
 {
     [Theory]
     [InlineData("01", "IVA (Impuesto sobre las Ventas)", true, false, false, false, false)]
-    [InlineData("02", "INC (Impuesto Nacional al Consumo)", false, true, false, false, false)]
+    [InlineData("02", "IC (Impuesto al Consumo Departamental)", false, false, false, false, false)]
     [InlineData("03", "ICA (Impuesto de Industria y Comercio)", false, false, true, false, false)]
-    [InlineData("22", "IBUA (Bebidas Ultraprocesadas Azucaradas)", false, false, false, true, false)]
-    [InlineData("23", "ICUI (Comestibles Ultraprocesados)", false, false, false, false, true)]
+    [InlineData("04", "INC (Impuesto Nacional al Consumo)", false, true, false, false, false)]
+    [InlineData("22", "Bolsas (Impuesto Nacional al Consumo de Bolsa Plástica)", false, false, false, false, false)]
+    [InlineData("23", "INCarbono (Impuesto Nacional al Carbono)", false, false, false, false, false)]
+    [InlineData("34", "IBUA (Bebidas Ultraprocesadas Azucaradas)", false, false, false, true, false)]
+    [InlineData("35", "ICUI (Comestibles Ultraprocesados)", false, false, false, false, true)]
     [InlineData("  01  ", "IVA (Impuesto sobre las Ventas)", true, false, false, false, false)]
     public void Create_ValidOfficialCodes_ExtractsAllProperties(
         string input,
@@ -44,16 +47,19 @@ public sealed class TaxTypeCodeTests
     public void StaticFields_DefaultState_ExhaustiveVerification()
     {
         TaxTypeCode.Iva.Code.Should().Be("01");
-        TaxTypeCode.Inc.Code.Should().Be("02");
+        TaxTypeCode.Ic.Code.Should().Be("02");
         TaxTypeCode.Ica.Code.Should().Be("03");
-        TaxTypeCode.Ibua.Code.Should().Be("22");
-        TaxTypeCode.Icui.Code.Should().Be("23");
+        TaxTypeCode.Inc.Code.Should().Be("04");
+        TaxTypeCode.Bolsas.Code.Should().Be("22");
+        TaxTypeCode.InCarbono.Code.Should().Be("23");
+        TaxTypeCode.Ibua.Code.Should().Be("34");
+        TaxTypeCode.Icui.Code.Should().Be("35");
+        TaxTypeCode.Zz.Code.Should().Be("ZZ");
     }
 
     [Theory]
     [InlineData("99")]
     [InlineData("00")]
-    [InlineData("04")]
     [InlineData("invalid")]
     [InlineData("")]
     [InlineData("   ")]
@@ -97,10 +103,10 @@ public sealed class TaxTypeCodeTests
         tryRes2.Code.Should().Be("01");
 
         Action invalidParseStr = () => TaxTypeCode.Parse("99", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid DIAN tax code: '99'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("*not a recognized official DIAN tax type code*");
 
         Action invalidParseSpan = () => TaxTypeCode.Parse("99".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid DIAN tax code: '99'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("*not a recognized official DIAN tax type code*");
 
         TaxTypeCode.TryParse("99", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(TaxTypeCode));
@@ -110,6 +116,25 @@ public sealed class TaxTypeCodeTests
 
         TaxTypeCode.TryParse("99".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(TaxTypeCode));
+    }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = TaxTypeCode.Create("01 - Invalid Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("TaxTypeCode.InvalidDescription");
+
+        var emptySep = TaxTypeCode.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(TaxTypeCode).ToString().Should().Be(string.Empty);
+        default(TaxTypeCode).IsInitialized.Should().BeFalse();
+        TaxTypeCode.Iva.IsInitialized.Should().BeTrue();
     }
 }
 

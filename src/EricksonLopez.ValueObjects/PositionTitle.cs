@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a job title, job role, or organizational position.
-/// Normalized by collapsing excessive whitespace.
-///
-/// <para><b>Rules:</b> Required, 2–120 characters, human and business title characters.</para>
-/// <para><b>Used by:</b> Human Resources, Payroll, Organization Chart, ERP, CRM</para>
+/// Represents a job title, job role, or organizational position, normalized by collapsing excessive whitespace.
 /// </summary>
+/// <remarks>
+/// Required, 2-120 characters, containing valid letters, digits, spaces, and punctuation.
+/// </remarks>
 public sealed record PositionTitle : StringValueObject<PositionTitle>
 {
     private PositionTitle(string value) : base(value) { }
@@ -22,9 +21,9 @@ public sealed record PositionTitle : StringValueObject<PositionTitle>
     public static Result<PositionTitle> Create(string? value)
     {
         return StringPipeline.Required(value, nameof(PositionTitle), 2, 120,
-            static n => new PositionTitle(n), StringPipeline.NormalizeHumanName,
-            StringPipeline.HumanNamePattern,
-            "Position title must contain valid letters, spaces, and punctuation.");
+            static n => new PositionTitle(n), StringPipeline.NormalizeBusinessName,
+            StringPipeline.BusinessNamePattern,
+            "Position title must contain valid letters, digits, spaces, and punctuation.");
     }
 }
 

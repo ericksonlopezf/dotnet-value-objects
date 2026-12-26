@@ -245,6 +245,105 @@ public sealed class StringPipelineTests
         StringPipeline.StripFormatCharacters("CleanText").Should().Be("CleanText");
         StringPipeline.StripFormatCharacters("User\u200B\u200CName").Should().Be("UserName");
     }
+
+    // ── Round 2 Remediation Regression Tests (VO-DOM-008 / VO-SEC-002) ──
+
+    [Fact]
+    public void Required_DecomposedNfdInput_MatchingMaxLengthAfterFormC_Succeeds()
+    {
+        // FirstName (maxLength=80): NFD length 81 -> FormC length 80
+        string fnNfd = "e\u0301" + new string('a', 79);
+        var fnRes = FirstName.Create(fnNfd);
+        fnRes.IsSuccess.Should().BeTrue();
+        fnRes.Value.Value.Should().Be("\u00e9" + new string('a', 79));
+        fnRes.Value.Value.Length.Should().Be(80);
+
+        // LastName (maxLength=120): NFD length 121 -> FormC length 120
+        string lnNfd = "e\u0301" + new string('a', 119);
+        var lnRes = LastName.Create(lnNfd);
+        lnRes.IsSuccess.Should().BeTrue();
+        lnRes.Value.Value.Length.Should().Be(120);
+
+        // CompanyName (maxLength=180): NFD length 181 -> FormC length 180
+        string cnNfd = "e\u0301" + new string('a', 179);
+        var cnRes = CompanyName.Create(cnNfd);
+        cnRes.IsSuccess.Should().BeTrue();
+        cnRes.Value.Value.Length.Should().Be(180);
+    }
+
+    [Fact]
+    public void Required_WhitespaceCollapseInput_MatchingMaxLengthAfterCollapse_Succeeds()
+    {
+        // FirstName (maxLength=80): raw trimmed length 82 -> collapses to 80
+        string fnRaw = "A   " + new string('a', 78);
+        var fnRes = FirstName.Create(fnRaw);
+        fnRes.IsSuccess.Should().BeTrue();
+        fnRes.Value.Value.Length.Should().Be(80);
+
+        // LastName (maxLength=120): raw trimmed length 122 -> collapses to 120
+        string lnRaw = "De   " + new string('a', 117);
+        var lnRes = LastName.Create(lnRaw);
+        lnRes.IsSuccess.Should().BeTrue();
+        lnRes.Value.Value.Length.Should().Be(120);
+
+        // CompanyName (maxLength=180): raw trimmed length 182 -> collapses to 180
+        string cnRaw = "Acme   " + new string('a', 175);
+        var cnRes = CompanyName.Create(cnRaw);
+        cnRes.IsSuccess.Should().BeTrue();
+        cnRes.Value.Value.Length.Should().Be(180);
+    }
+
+    [Fact]
+    public void Required_BoundaryPlusOne_AfterNormalization_FailsWithTooLong()
+    {
+        // FirstName: raw length 82 -> FormC 81 > 80
+        string fnNfdTooLong = "e\u0301" + new string('a', 80);
+        var fnRes1 = FirstName.Create(fnNfdTooLong);
+        fnRes1.IsFailure.Should().BeTrue();
+        fnRes1.Error.Code.Should().Be("FirstName.TooLong");
+
+        // FirstName: raw length 83 -> collapsed 81 > 80
+        string fnWsTooLong = "A   " + new string('a', 79);
+        var fnRes2 = FirstName.Create(fnWsTooLong);
+        fnRes2.IsFailure.Should().BeTrue();
+        fnRes2.Error.Code.Should().Be("FirstName.TooLong");
+    }
+
+    [Fact]
+    public void Required_ErrorPrecedence_ControlCharacterBeforeTooLong()
+    {
+        // For FirstName: raw length 85 > 80, contains \0
+        string withNull = "Bad\0Name" + new string('a', 77);
+        var res1 = FirstName.Create(withNull);
+        res1.IsFailure.Should().BeTrue();
+        res1.Error.Code.Should().Be("FirstName.ControlCharacters");
+
+        // For FirstName: raw length 88 > 80, contains zero-width space
+        string withZws = "Bad\u200BName" + new string('a', 80);
+        var res2 = FirstName.Create(withZws);
+        res2.IsFailure.Should().BeTrue();
+        res2.Error.Code.Should().Be("FirstName.ControlCharacters");
+    }
+
+    [Fact]
+    public void Required_CombinedDecompositionAndWhitespaceCollapse_Succeeds()
+    {
+        // LastName: raw length 123 -> collapses and composes to 120 chars
+        string raw = "De   " + "e\u0301" + new string('a', 116);
+        var res = LastName.Create(raw);
+        res.IsSuccess.Should().BeTrue();
+        res.Value.Value.Length.Should().Be(120);
+    }
+
+    [Fact]
+    public void Required_PreAllocationCeiling_RejectsMassivePayloadImmediately()
+    {
+        // Exceeds ceiling 10,000 for FirstName
+        string massive = new string('A', 10_001);
+        var res = FirstName.Create(massive);
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("FirstName.TooLong");
+    }
 }
 
 

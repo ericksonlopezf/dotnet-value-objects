@@ -90,10 +90,10 @@ public sealed class CufeTests
         tryRes2.Value.Should().Be(ValidCufe);
 
         Action invalidParseStr = () => Cufe.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CUFE: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("The CUFE must contain exactly 96 hexadecimal characters (SHA-384).");
 
         Action invalidParseSpan = () => Cufe.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CUFE: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("The CUFE must contain exactly 96 hexadecimal characters (SHA-384).");
 
         Cufe.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cufe));

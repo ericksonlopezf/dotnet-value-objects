@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a unique manufacturing or inventory item serial number.
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–80 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> Inventory, Fixed Assets, Manufacturing, Warranty, After-Sales Service</para>
+/// Represents a unique manufacturing or inventory item serial number, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 1-80 characters, containing uppercase alphanumeric characters and standard separators (<c>. _ / -</c>).
+/// </remarks>
 public sealed record SerialNumber : StringValueObject<SerialNumber>
 {
     private SerialNumber(string value) : base(value) { }

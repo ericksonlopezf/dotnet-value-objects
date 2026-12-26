@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>EricksonLopez.ValueObjects.DomainPrimitives</AssemblyName>
     <RootNamespace>EricksonLopez.ValueObjects.DomainPrimitives</RootNamespace>
     <Description>DomainPrimitives bridge and adapter layer for EricksonLopez.ValueObjects. Enables bidirectional conversion and contract compatibility between Value Objects and IDomainPrimitive contracts.</Description>
@@ -13,6 +13,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="EricksonLopez.ValueObjects.DomainPrimitives.Tests" />
+    <InternalsVisibleTo Include="EricksonLopez.ValueObjects.DomainPrimitives.UnitTests" />
   </ItemGroup>
 </Project>

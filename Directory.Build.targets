@@ -1,9 +1,33 @@
 <Project>
+  <PropertyGroup Condition="'$(SignAssembly)' != 'true'">
+    <PublicSign>false</PublicSign>
+    <AssemblyOriginatorKeyFile></AssemblyOriginatorKeyFile>
+    <PublicKey></PublicKey>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PublishAot>false</PublishAot>
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'EricksonLopez.ValueObjects.Generators' or '$(MSBuildProjectName)' == 'EricksonLopez.ValueObjects.Analyzers'">
     <IncludeSymbols>false</IncludeSymbols>
-    <!-- Source generators and analyzers are compile-time-only tools.
-         Exclude them from Sonar CPD: their code is template-driven and
-         structurally similar across generators by design, not by negligence. -->
     <SonarQubeExclude>true</SonarQubeExclude>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(IsTestProject)' != 'true' and '$(MSBuildProjectName)' != 'EricksonLopez.ValueObjects.Samples' and '$(MSBuildProjectName)' != 'EricksonLopez.ValueObjects.Benchmarks' and '$(MSBuildProjectName)' != 'EricksonLopez.ValueObjects.AotSmokeTest'">
+    <GenerateDocumentationFile Condition="'$(GenerateDocumentationFile)' == ''">true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsTestProject)' == 'true' and '$(MSBuildProjectName)' != 'EricksonLopez.ValueObjects.Analyzers.UnitTests' and '$(MSBuildProjectName)' != 'EricksonLopez.ValueObjects.Generators.UnitTests'">
+    <Compile Include="$(MSBuildThisFileDirectory)tests\Common\ValueObjectContractExtensions.cs" Link="Common\ValueObjectContractExtensions.cs" />
+  </ItemGroup>
 </Project>

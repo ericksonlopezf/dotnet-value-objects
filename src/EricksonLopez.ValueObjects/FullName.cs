@@ -7,7 +7,7 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents an individual's composite full name consisting of first, optional middle, and last name.
 /// </summary>
-public sealed record FullName : ValueObject
+public sealed record FullName : ValueObject, IValueObject<FullName>
 {
     /// <summary>
     /// Gets the first name component.

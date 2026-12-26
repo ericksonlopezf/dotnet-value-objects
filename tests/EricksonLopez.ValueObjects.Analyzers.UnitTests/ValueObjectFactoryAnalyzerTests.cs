@@ -1,14 +1,11 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
-using System.Threading;
 using System.Threading.Tasks;
-
-namespace EricksonLopez.ValueObjects.Analyzers.UnitTests;
-
 using AwesomeAssertions;
 using EricksonLopez.ValueObjects.Analyzers;
 using Microsoft.CodeAnalysis;
 using Xunit;
+
+namespace EricksonLopez.ValueObjects.Analyzers.UnitTests;
 
 public sealed class ValueObjectFactoryAnalyzerTests
 {
@@ -32,8 +29,7 @@ public sealed class ValueObjectFactoryAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class MySampleVo : IValueObject
         {
@@ -52,8 +48,7 @@ public sealed class ValueObjectFactoryAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class MySampleVo : IValueObject
         {
@@ -72,8 +67,7 @@ public sealed class ValueObjectFactoryAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class MySampleVo : IValueObject
         {
@@ -92,8 +86,7 @@ public sealed class ValueObjectFactoryAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class MySampleVo : IValueObject
         {
@@ -107,16 +100,61 @@ public sealed class ValueObjectFactoryAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_WhenCreateMethodReturnsVoid_ReportsDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
+
+        public sealed class FakeFactoryVo : IValueObject
+        {
+            private FakeFactoryVo() {}
+            public static void Create() {}
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().ContainSingle(d => d.Id == "ELVO002" && d.GetMessage().Contains("FakeFactoryVo"));
+    }
+
+    [Fact]
+    public async Task Analyze_WhenCreateMethodReturnsUnrelatedTypeOrResultOfOtherType_ReportsDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.Result;
+        using EricksonLopez.ValueObjects;
+
+        public sealed class OtherVo : IValueObject
+        {
+            private OtherVo() {}
+            public static Result<OtherVo> Create() => new OtherVo();
+        }
+
+        public sealed class WrongReturnVo : IValueObject
+        {
+            private WrongReturnVo() {}
+            public static int Create(string s) => 0;
+            public static Result<OtherVo> Create(int x) => OtherVo.Create();
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().ContainSingle(d => d.Id == "ELVO002" && d.GetMessage().Contains("WrongReturnVo"));
+    }
+
+    [Fact]
     public async Task Analyze_WhenGenericInterfaceIValueObjectHasNoCreateMethod_ReportsDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject<TSelf> {}
+        using System;
+        using EricksonLopez.ValueObjects;
 
         public sealed class GenericVo : IValueObject<GenericVo>
         {
             private GenericVo() {}
+            public bool Equals(GenericVo? other) => other is not null;
         }
         """;
 
@@ -129,10 +167,9 @@ public sealed class ValueObjectFactoryAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class ValueObject {}
-
-        public sealed class CompositeVo : ValueObject
+        public sealed record CompositeVo : ValueObject
         {
             private CompositeVo() {}
         }
@@ -147,12 +184,11 @@ public sealed class ValueObjectFactoryAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class SingleValueObject {}
-
-        public sealed class ScalarVo : SingleValueObject
+        public sealed record ScalarVo : SingleValueObject<ScalarVo, int>
         {
-            private ScalarVo() {}
+            private ScalarVo(int v) : base(v) {}
         }
         """;
 
@@ -165,12 +201,11 @@ public sealed class ValueObjectFactoryAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class StringValueObject {}
-
-        public sealed class StringVo : StringValueObject
+        public sealed record StringVo : StringValueObject<StringVo>
         {
-            private StringVo() {}
+            private StringVo(string v) : base(v) {}
         }
         """;
 
@@ -179,12 +214,30 @@ public sealed class ValueObjectFactoryAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_WhenDecoratedWithValueObjectAttributeAndNoCreateMethod_ReportsDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
+
+        [ValueObject]
+        public readonly partial record struct AttributedNoCreateVo
+        {
+            public string Value { get; }
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().ContainSingle(d => d.Id == "ELVO002" && d.GetMessage().Contains("AttributedNoCreateVo"));
+    }
+
+    [Fact]
     public async Task Analyze_WhenValueObjectIsInterface_DoesNotReportDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public interface IValueObject {}
         public interface ICustomVo : IValueObject {}
         """;
 
@@ -193,12 +246,11 @@ public sealed class ValueObjectFactoryAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_WhenValueObjectHasPublicStaticCreateMethod_DoesNotReportDiagnostic()
+    public async Task Analyze_WhenValueObjectHasPublicStaticCreateMethodReturningSelf_DoesNotReportDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class ValidVo : IValueObject
         {
@@ -213,12 +265,30 @@ public sealed class ValueObjectFactoryAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_WhenValueObjectHasPublicStaticCreateMethodReturningResultOfSelf_DoesNotReportDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.Result;
+        using EricksonLopez.ValueObjects;
+
+        public sealed record ValidResultVo : StringValueObject<ValidResultVo>
+        {
+            private ValidResultVo(string value) : base(value) {}
+            public static Result<ValidResultVo> Create(string value) => new ValidResultVo(value);
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Analyze_WhenAbstractValueObject_DoesNotReportDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public abstract class BaseVo : IValueObject
         {
@@ -232,12 +302,14 @@ public sealed class ValueObjectFactoryAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_WhenNonValueObjectType_DoesNotReportDiagnostic()
+    public async Task Analyze_WhenNonValueObjectOrThirdPartyValueObjectType_DoesNotReportDiagnostic()
     {
         var source = """
-        namespace SampleNamespace;
+        namespace ThirdParty.Legacy;
 
-        public sealed class RegularClass
+        public abstract class ValueObject {}
+
+        public sealed class RegularClass : ValueObject
         {
             public string Value { get; }
             public RegularClass(string value) => Value = value;
@@ -256,33 +328,6 @@ public sealed class ValueObjectFactoryAnalyzerTests
 
         context.ConcurrentExecutionEnabled.Should().BeTrue();
         context.GeneratedCodeFlags.Should().Be(Microsoft.CodeAnalysis.Diagnostics.GeneratedCodeAnalysisFlags.None);
-        context.SymbolActionRegistered.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task Analyze_WhenGenericInterfaceIValueObjectHasNoCreate_ReportsDiagnostic()
-    {
-        var source = """
-        namespace SampleNamespace;
-
-        public interface IValueObject<TSelf> {}
-
-        public sealed class GenericVo : IValueObject<GenericVo>
-        {
-            public string Value { get; }
-            private GenericVo(string value) => Value = value;
-        }
-        """;
-
-        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
-        diagnostics.Should().ContainSingle(d => d.Id == "ELVO002" && d.GetMessage().Contains("GenericVo"));
+        context.CompilationStartActionRegistered.Should().BeTrue();
     }
 }
-
-
-
-
-
-
-
-

@@ -1,36 +1,23 @@
+# Copyright © Erickson Lopez. MIT License.
 version: 2
 updates:
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-    groups:
-      microsoft-codeanalysis:
-        patterns:
-          - "Microsoft.CodeAnalysis*"
-      microsoft-entityframeworkcore:
-        patterns:
-          - "Microsoft.EntityFrameworkCore*"
-      testing:
-        patterns:
-          - "xunit*"
-          - "Microsoft.NET.Test.Sdk"
-          - "coverlet*"
-          - "AwesomeAssertions"
-          - "NSubstitute"
-          - "Bogus"
-          - "FsCheck*"
-
+    ignore:
+      - dependency-name: "Microsoft.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "System.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Npgsql*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.CodeAnalysis*"
+        versions: [">= 5.10.0"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-      - "ci"
+      interval: "monthly"
+    ignore:
+      - dependency-name: "googleapis/release-please-action"
+        versions: [">= 5.0.0"]

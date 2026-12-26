@@ -21,7 +21,7 @@ public class RegulatoryRuleAttribute : Attribute
     /// Initializes a new instance of the <see cref="RegulatoryRuleAttribute"/> class with the specified rule identifier.
     /// </summary>
     /// <param name="ruleId">The formal identifier of the regulatory rule.</param>
-    /// <exception cref="ArgumentException"><paramref name="ruleId"/> is <see langword="null"/> or whitespace</exception>
+    /// <exception cref="ArgumentException"><paramref name="ruleId"/> is <see langword="null"/> or whitespace.</exception>
     public RegulatoryRuleAttribute(string ruleId)
     {
         if (string.IsNullOrWhiteSpace(ruleId))

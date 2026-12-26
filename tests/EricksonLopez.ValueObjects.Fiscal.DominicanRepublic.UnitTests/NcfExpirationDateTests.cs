@@ -66,6 +66,58 @@ public sealed class NcfExpirationDateTests
         invalidObj.Should().Throw<ArgumentException>()
             .WithMessage("*Object is not an NcfExpirationDate*");
     }
+
+    [Fact]
+    public void Create_StringAndSpan_Succeeds()
+    {
+        var res = NcfExpirationDate.Create("2026-12-31");
+        res.IsSuccess.Should().BeTrue();
+        res.Value.Value.Should().Be(new DateOnly(2026, 12, 31));
+
+        NcfExpirationDate.Create("").IsFailure.Should().BeTrue();
+        NcfExpirationDate.Create("   ").IsFailure.Should().BeTrue();
+        NcfExpirationDate.Create((string?)null).IsFailure.Should().BeTrue();
+        NcfExpirationDate.Create("invalid-date").IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Parse_And_TryParse_SucceedsAndFailsCorrectly()
+    {
+        var parsed1 = NcfExpirationDate.Parse("2026-12-31", System.Globalization.CultureInfo.InvariantCulture);
+        parsed1.Value.Should().Be(new DateOnly(2026, 12, 31));
+
+        var parsed2 = NcfExpirationDate.Parse("2026-12-31".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        parsed2.Value.Should().Be(new DateOnly(2026, 12, 31));
+
+        NcfExpirationDate.TryParse("2026-12-31", null, out var try1).Should().BeTrue();
+        try1.Value.Should().Be(new DateOnly(2026, 12, 31));
+
+        NcfExpirationDate.TryParse("2026-12-31".AsSpan(), null, out var try2).Should().BeTrue();
+        try2.Value.Should().Be(new DateOnly(2026, 12, 31));
+
+        Action act1 = () => NcfExpirationDate.Parse("invalid", System.Globalization.CultureInfo.InvariantCulture);
+        act1.Should().Throw<FormatException>();
+
+        Action act2 = () => NcfExpirationDate.Parse("invalid".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        act2.Should().Throw<FormatException>();
+
+        NcfExpirationDate.TryParse("invalid", null, out var fail1).Should().BeFalse();
+        fail1.Should().Be(default(NcfExpirationDate));
+
+        NcfExpirationDate.TryParse((string?)null, null, out var failNull).Should().BeFalse();
+        failNull.Should().Be(default(NcfExpirationDate));
+
+        NcfExpirationDate.TryParse("invalid".AsSpan(), null, out var fail2).Should().BeFalse();
+        fail2.Should().Be(default(NcfExpirationDate));
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(NcfExpirationDate).ToString().Should().Be(string.Empty);
+        default(NcfExpirationDate).IsInitialized.Should().BeFalse();
+        NcfExpirationDate.FromAuthorizationYear(2025).IsInitialized.Should().BeTrue();
+    }
 }
 
 

@@ -14,7 +14,7 @@
 
 ### AC-02: Strict Currency Invariants on Financial Arithmetic
 - **Requirement:** Adding, subtracting, or comparing `Money` instances across differing ISO 4217 currencies without explicit `ExchangeRate` conversion must fail at the domain boundary.
-- **Verification:** Method calls return `Result.Failure` with error code `Money.CurrencyMismatch`. Operator overloads throw `CurrencyMismatchException`.
+- **Verification:** Method calls return `Result.Failure` with error code `Money.CurrencyMismatch`. Operator overloads throw `DomainException`.
 
 ### AC-03: Martin Fowler Lossless Money Distribution
 - **Requirement:** `Money.Allocate(ratios)` and `Money.Distribute(parts)` must conserve 100% of the total amount. Remainder cents resulting from fractional divisions must be assigned to base shares one-by-one to prevent cent loss.
@@ -29,9 +29,9 @@
 ## 2. Infrastructure & Tooling Acceptance Criteria
 
 ### AC-05: Roslyn Compile-Time Enforcement
-- **Requirement:** Any consumer class declaring a `public` constructor on a Value Object or mutable `set;` property must be rejected by Roslyn analyzers (`ELVO001`, `ELVO002`, `ELVO003`) as a hard compile-time error.
+- **Requirement:** Any consumer type declaring a `public` constructor on a Value Object, missing a `Result`-returning `Create` factory, declaring mutable `set;` properties, or initializing a struct Value Object via `default(T)` / `new()` must be rejected by Roslyn analyzers (`ELVO001`, `ELVO002`, `ELVO003`, `ELVO004`) as a hard compile-time error.
 - **Verification:** Roslyn analyzer unit tests with code fix assertions.
 
-### AC-06: 100% NativeAOT & Trimming Safety
-- **Requirement:** Zero usage of `System.Reflection`, `MakeGenericType`, or dynamic code emission in production libraries.
-- **Verification:** NativeAOT Smoke Test workflow publishes executable binary with `-p:PublishAot=true` and `-p:TreatWarningsAsErrors=true`.
+### AC-06: NativeAOT & Trimming Safety
+- **Requirement:** Zero usage of `System.Reflection`, `MakeGenericType`, or dynamic code emission in Core, Fiscal satellites, `Serialization.Json`, and `DomainPrimitives` (`Full` AOT); persistence adapters (`EntityFrameworkCore`, `Dapper`) expose reflection-free converters/handlers and document upstream ORM `EX-AOT-PARTIAL` boundaries honestly.
+- **Verification:** NativeAOT Smoke Test workflow (`EricksonLopez.ValueObjects.AotSmokeTest`) publishes an executable binary with `-p:PublishAot=true` and `-p:TreatWarningsAsErrors=true`.

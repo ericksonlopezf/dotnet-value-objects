@@ -6,10 +6,10 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents the name of a business department, division, or organizational unit.
 /// Normalized by collapsing excessive whitespace.
-///
-/// <para><b>Rules:</b> Required, 2–120 characters, business name characters.</para>
-/// <para><b>Used by:</b> Human Resources, Payroll, Organization Structure, ERP, Budgeting</para>
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 2–120 characters matching business name characters.</para>
+/// </remarks>
 public sealed record DepartmentName : StringValueObject<DepartmentName>
 {
     private DepartmentName(string value) : base(value) { }
