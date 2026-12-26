@@ -17,7 +17,7 @@ public sealed class TaxRateVatTests
         var rate = TaxRateVat.General19;
         rate.Percentage.Should().Be(19m);
         rate.Fraction.Should().Be(0.19m);
-        rate.Description.Should().Be("19% - Tasa General IVA");
+        rate.Description.Should().Be("19% - General VAT Rate");
         rate.ToString().Should().Be("19%");
     }
 
@@ -143,6 +143,14 @@ public sealed class TaxRateVatTests
 
         TaxRateVat.TryParse("21%".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(TaxRateVat));
+    }
+
+    [Fact]
+    public void DefaultState_DescriptionAndToString()
+    {
+        default(TaxRateVat).Description.Should().Be(string.Empty);
+        default(TaxRateVat).ToString().Should().Be(string.Empty);
+        default(TaxRateVat).IsInitialized.Should().BeFalse();
     }
 }
 

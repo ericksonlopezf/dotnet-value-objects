@@ -12,9 +12,7 @@ namespace EricksonLopez.ValueObjects.UnitTests;
 
 public sealed class AbstractionsFunctionalTests
 {
-    // ──────────────────────────────────────────────────────────────────
     // Result & Result<T> Tests
-    // ──────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Success_WhenCalledNonGeneric_ReturnsSuccessfulResult()
@@ -84,7 +82,7 @@ public sealed class AbstractionsFunctionalTests
     {
         var result = Result<int>.Success(42);
         var innerError = Error.Validation("Inner.Error", "Inner operation failed.");
-        var bound = result.Bind<string>(_ => Result<string>.Failure(innerError));
+        var bound = result.Bind(innerError, static (err, _) => Result<string>.Failure(err));
         bound.IsFailure.Should().BeTrue();
         bound.Error.Code.Should().Be("Inner.Error");
     }
@@ -111,9 +109,7 @@ public sealed class AbstractionsFunctionalTests
         res2.Should().Be(1);
     }
 
-    // ──────────────────────────────────────────────────────────────────
     // Error & ErrorType Tests
-    // ──────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Validation_WhenCreated_HasValidationType()
@@ -169,9 +165,7 @@ public sealed class AbstractionsFunctionalTests
         customAttr.Mask.Should().Be("[CUSTOM-MASK]");
     }
 
-    // ──────────────────────────────────────────────────────────────────
     // NumericValidation Tests
-    // ──────────────────────────────────────────────────────────────────
 
     [Fact]
     public void IsScaleAtMost_WhenEvaluatingDecimals_CalculatesBitwiseAccuracy()
@@ -182,9 +176,7 @@ public sealed class AbstractionsFunctionalTests
         NumericValidation.IsScaleAtMost(100.1234567m, 6).Should().BeFalse();
     }
 
-    // ──────────────────────────────────────────────────────────────────
     // IParsable & ISpanParsable Tests on Core Scalar VOs
-    // ──────────────────────────────────────────────────────────────────
 
     [Fact]
     public void ParseAndTryParse_WhenCurrencyCodeProvided_ParsesCorrectly()

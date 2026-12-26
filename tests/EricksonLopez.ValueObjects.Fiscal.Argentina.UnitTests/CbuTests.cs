@@ -13,7 +13,7 @@ public sealed class CbuTests
 {
     [Theory]
     [InlineData("0720000700000001234565", "072", "0000", "0000000123456")]
-    [InlineData("0000000000000000000000", "000", "0000", "0000000000000")]
+    [InlineData("0110599520000001234569", "011", "0599", "2000000123456")]
     public void Create_ValidCbu_ExtractsProperties(
         string input,
         string expectedBank,
@@ -73,6 +73,8 @@ public sealed class CbuTests
     [Theory]
     [InlineData("072000070000000123456A")]
     [InlineData("A720000700000001234565")]
+    [InlineData("٠١٧٠٠٩٩٢٤٠٠٠٠٠١٢٣٤٥٦٧٠")]
+    [InlineData("017009924000001234567\u0660")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = Cbu.Create(input);
@@ -97,10 +99,10 @@ public sealed class CbuTests
         tryRes2.Value.Should().Be(validStr);
 
         Action invalidParseStr = () => Cbu.Parse("invalid", System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CBU: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CBU value.");
 
         Action invalidParseSpan = () => Cbu.Parse("invalid".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CBU: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CBU value.");
 
         Cbu.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cbu));
@@ -155,8 +157,8 @@ public sealed class CbuTests
     [Fact]
     public void Cbu_ComparisonsAndOperators_Exhaustive()
     {
-        var a = Cbu.Create("0000000000000000000000").Value;
-        var aCopy = Cbu.Create("0000000000000000000000").Value;
+        var a = Cbu.Create("0110599520000001234569").Value;
+        var aCopy = Cbu.Create("0110599520000001234569").Value;
         var b = Cbu.Create("0720000700000001234565").Value;
 
         a.ShouldSatisfyEqualityContract(aCopy, b, (x, y) => x == y, (x, y) => x != y);

@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a warehouse, storage location, or distribution center identifier.
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–40 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> Inventory, Logistics, Supply Chain, ERP, POS</para>
+/// Represents a warehouse, storage location, or distribution center identifier, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 1-40 characters, containing uppercase alphanumeric characters and standard separators (<c>. _ / -</c>).
+/// </remarks>
 public sealed record WarehouseCode : StringValueObject<WarehouseCode>
 {
     private WarehouseCode(string value) : base(value) { }

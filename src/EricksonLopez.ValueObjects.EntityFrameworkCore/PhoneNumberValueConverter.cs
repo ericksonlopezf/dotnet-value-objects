@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
-namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
-
-using System;
-using EricksonLopez.ValueObjects;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
 
 /// <summary>
 /// Provides an Entity Framework Core <see cref="ValueConverter{TModel, TProvider}"/> for <see cref="PhoneNumber"/>.
@@ -15,9 +13,11 @@ public sealed class PhoneNumberValueConverter : ValueConverter<PhoneNumber, stri
     /// </summary>
     public PhoneNumberValueConverter()
         : base(
-            phone => phone.Value,
-            value => PhoneNumber.Create(value).Value)
+            phone => CoreValueObjectFactories.EnsureInitialized(phone, phone.IsInitialized, phone.Value),
+            value => HydratePhoneNumber(value))
     {
     }
-}
 
+    private static PhoneNumber HydratePhoneNumber(string value) =>
+        CoreValueObjectFactories.Hydrate(value, static raw => PhoneNumber.Create(raw));
+}

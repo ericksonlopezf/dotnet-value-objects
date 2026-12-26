@@ -4,7 +4,7 @@ using System;
 namespace EricksonLopez.ValueObjects.Fiscal.DominicanRepublic;
 
 /// <summary>
-/// Official cost and expense classification categories for DGII Formato 606 (Norma 07-2018).
+/// Defines the official cost and expense classification categories for DGII Formato 606 (Norma 07-2018).
 /// </summary>
 public enum DgiiExpenseType
 {

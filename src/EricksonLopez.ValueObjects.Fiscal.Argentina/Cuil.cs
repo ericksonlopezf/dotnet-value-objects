@@ -1,19 +1,25 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Diagnostics;
 using System.Text;
 using EricksonLopez.Result;
 
 namespace EricksonLopez.ValueObjects.Fiscal.Argentina;
 
 /// <summary>
-/// Represents an Argentine CUIL (Código Único de Identificación Laboral)
+/// Represents an Argentine Unique Labor Identification Code (CUIL)
 /// administered by ANSES and ARCA for individuals in labor, social security, and tax relationships.
-///
-/// <para><b>Structure:</b> Exactly 11 numeric digits structured as <c>XY-XXXXXXXX-Z</c> with personal prefixes <c>20, 23, 24, 27</c>.</para>
 /// </summary>
+/// <remarks>
+/// <para>Structure: exactly 11 ASCII numeric digits structured as <c>XY-XXXXXXXX-Z</c> with personal prefixes <c>20, 23, 24, 27</c>.</para>
+/// </remarks>
+[SensitiveData]
+[DebuggerDisplay("{ToMaskedString(),nq}")]
 [ValueObject]
-public readonly record struct Cuil : ISpanParsable<Cuil>, IUtf8SpanParsable<Cuil>, IComparable<Cuil>
+public readonly record struct Cuil : IValueObject<Cuil>, ISpanParsable<Cuil>, IUtf8SpanParsable<Cuil>, IComparable<Cuil>, IComparable, IFormattable
 {
+    private const int MaxInputLength = 64;
+
     private readonly Cuit _cuit;
 
     private Cuil(Cuit cuit) => _cuit = cuit;
@@ -39,7 +45,9 @@ public readonly record struct Cuil : ISpanParsable<Cuil>, IUtf8SpanParsable<Cuil
     /// <param name="value">The raw or formatted 11-digit CUIL string.</param>
     /// <returns>A <see cref="Result{Cuil}"/> containing the validated instance or a domain validation error.</returns>
     public static Result<Cuil> Create(string? value) =>
-        Create(value.AsSpan());
+        value is null
+            ? Result<Cuil>.Failure(Error.Validation("Cuit.InvalidLength", "The CUIL must contain exactly 11 numeric digits."))
+            : Create(value.AsSpan());
 
     /// <summary>
     /// Creates a validated <see cref="Cuil"/> from a character span.
@@ -48,13 +56,19 @@ public readonly record struct Cuil : ISpanParsable<Cuil>, IUtf8SpanParsable<Cuil
     /// <returns>A <see cref="Result{Cuil}"/> containing the validated instance or a domain validation error.</returns>
     public static Result<Cuil> Create(ReadOnlySpan<char> input)
     {
+        if (input.Length > MaxInputLength)
+        {
+            return Result<Cuil>.Failure(Error.Validation(
+                "Cuit.InvalidLength", "The CUIL input exceeds the maximum allowed length."));
+        }
+
         var cuitResult = Cuit.Create(input);
         if (cuitResult.IsFailure)
         {
             return Result<Cuil>.Failure(cuitResult.Error);
         }
 
-        if (!cuitResult.Value.IsIndividual)
+        if (cuitResult.Value.TypePrefix is not (20 or 23 or 24 or 27))
         {
             return Result<Cuil>.Failure(Error.Validation(
                 "Cuil.InvalidPrefix", "The CUIL only accepts prefixes assigned to individual persons (20, 23, 24, 27)."));
@@ -64,15 +78,54 @@ public readonly record struct Cuil : ISpanParsable<Cuil>, IUtf8SpanParsable<Cuil
     }
 
     /// <summary>
-    /// Formats the CUIL in standard format: <c>XX-XXXXXXXX-X</c>.
+    /// Gets the CUIL formatted in standard format: <c>XX-XXXXXXXX-X</c>.
     /// </summary>
     public string Formatted => _cuit.Formatted;
+
+    /// <summary>
+    /// Returns a redacted representation of the CUIL leaving only the last 2 document digits and verification digit visible.
+    /// </summary>
+    /// <returns>The masked CUIL string (e.g. <c>"**-******78-6"</c>), or <see cref="string.Empty"/> when uninitialized.</returns>
+    public string ToMaskedString() => _cuit.ToMaskedString();
 
     /// <inheritdoc/>
     public override string ToString() => Formatted;
 
+    /// <summary>
+    /// Formats the CUIL according to the specified format specifier (<c>"G"</c> for formatted or <c>"M"</c> for masked).
+    /// </summary>
+    /// <param name="format">The format specifier (<c>null</c>, <c>""</c>, <c>"G"</c>, <c>"g"</c>, <c>"M"</c>, or <c>"m"</c>).</param>
+    /// <param name="formatProvider">An optional format provider (unused).</param>
+    /// <returns>The formatted CUIL string.</returns>
+    /// <exception cref="FormatException"><paramref name="format"/> is not a supported format specifier.</exception>
+    public string ToString(string? format, IFormatProvider? formatProvider) =>
+        format switch
+        {
+            null or "" or "G" or "g" => Formatted,
+            "M" or "m" => ToMaskedString(),
+            _ => throw new FormatException($"The '{format}' format string is not supported.")
+        };
+
     /// <inheritdoc/>
     public int CompareTo(Cuil other) => _cuit.CompareTo(other._cuit);
+
+    /// <summary>
+    /// Compares this instance with a specified object and returns an indication of their relative sort order.
+    /// </summary>
+    /// <param name="obj">An object to compare, or <see langword="null"/>.</param>
+    /// <returns>A signed integer indicating the relative order of this instance and <paramref name="obj"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not a <see cref="Cuil"/>.</exception>
+    public int CompareTo(object? obj)
+    {
+        if (obj is null)
+        {
+            return 1;
+        }
+
+        return obj is Cuil other
+            ? CompareTo(other)
+            : throw new ArgumentException($"Object must be of type {nameof(Cuil)}.", nameof(obj));
+    }
 
     /// <summary>
     /// Determines whether the left <see cref="Cuil"/> is less than the right <see cref="Cuil"/>.
@@ -106,15 +159,33 @@ public readonly record struct Cuil : ISpanParsable<Cuil>, IUtf8SpanParsable<Cuil
     /// <returns><see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>; otherwise, <see langword="false"/>.</returns>
     public static bool operator >=(Cuil left, Cuil right) => left.CompareTo(right) >= 0;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Parses a string into a validated <see cref="Cuil"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="Cuil"/> instance.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is <see langword="null"/> or is not a valid 11-digit Argentine CUIL.</exception>
     public static Cuil Parse(string s, IFormatProvider? provider = null) =>
-        TryParse(s.AsSpan(), provider, out var res) ? res : throw new FormatException($"Invalid CUIL: '{s}'.");
+        TryParse(s, provider, out var res) ? res : throw new FormatException("Invalid CUIL value.");
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Parses a character span into a validated <see cref="Cuil"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="Cuil"/> instance.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a valid 11-digit Argentine CUIL.</exception>
     public static Cuil Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null) =>
-        TryParse(s, provider, out var res) ? res : throw new FormatException($"Invalid CUIL: '{s.ToString()}'.");
+        TryParse(s, provider, out var res) ? res : throw new FormatException("Invalid CUIL value.");
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Attempts to parse a character span into a <see cref="Cuil"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="Cuil"/> if parsing succeeded; otherwise, <c>default</c>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out Cuil result)
     {
         var res = Create(s);
@@ -122,30 +193,51 @@ public readonly record struct Cuil : ISpanParsable<Cuil>, IUtf8SpanParsable<Cuil
         return res.IsSuccess;
     }
 
-    /// <inheritdoc/>
-    public static bool TryParse(string? s, IFormatProvider? provider, out Cuil result) =>
-        TryParse(s.AsSpan(), provider, out result);
-
-    /// <inheritdoc/>
-    public static Cuil Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider = null) =>
-        TryParse(utf8Text, provider, out var res) ? res : throw new FormatException("Invalid UTF-8 CUIL representation.");
-
-    /// <inheritdoc/>
-    public static bool TryParse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, out Cuil result)
+    /// <summary>
+    /// Attempts to parse a string into a <see cref="Cuil"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="Cuil"/> if parsing succeeded; otherwise, <c>default</c>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParse(string? s, IFormatProvider? provider, out Cuil result)
     {
-        if (utf8Text.Length > 64)
+        if (s is null)
         {
             result = default;
             return false;
         }
 
-        Span<char> chars = stackalloc char[64];
+        return TryParse(s.AsSpan(), provider, out result);
+    }
+
+    /// <summary>
+    /// Parses a UTF-8 byte span into a validated <see cref="Cuil"/> instance.
+    /// </summary>
+    /// <param name="utf8Text">The UTF-8 encoded CUIL text to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="Cuil"/> instance.</returns>
+    /// <exception cref="FormatException"><paramref name="utf8Text"/> is not a valid UTF-8 Argentine CUIL representation.</exception>
+    public static Cuil Parse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider = null) =>
+        TryParse(utf8Text, provider, out var res) ? res : throw new FormatException("Invalid UTF-8 CUIL representation.");
+
+    /// <summary>
+    /// Attempts to parse a UTF-8 byte span into a <see cref="Cuil"/> instance.
+    /// </summary>
+    /// <param name="utf8Text">The UTF-8 encoded CUIL text to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="Cuil"/> if parsing succeeded; otherwise, <c>default</c>.</param>
+    /// <returns><see langword="true"/> if <paramref name="utf8Text"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParse(ReadOnlySpan<byte> utf8Text, IFormatProvider? provider, out Cuil result)
+    {
+        if (utf8Text.Length > MaxInputLength)
+        {
+            result = default;
+            return false;
+        }
+
+        Span<char> chars = stackalloc char[MaxInputLength];
         int written = Encoding.UTF8.GetChars(utf8Text, chars);
         return TryParse(chars[..written], provider, out result);
     }
 }
-
-
-
-
-

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
-    <Description>Pure domain Value Object infrastructure for high-performance, AOT-first DDD applications in .NET 10+.</Description>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>Pure domain Value Object infrastructure for high-performance, AOT-first DDD applications in .NET 10.</Description>
     <PackageTags>$(CommonPackageTags);clean-architecture;domain-primitives;strongly-typed-id;money;currency;financial;immutability;zero-allocation;native-aot</PackageTags>
   </PropertyGroup>
 
@@ -12,7 +12,5 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="EricksonLopez.ValueObjects.UnitTests" />
-    <InternalsVisibleTo Include="EricksonLopez.ValueObjects.Benchmarks" />
   </ItemGroup>
 </Project>
-

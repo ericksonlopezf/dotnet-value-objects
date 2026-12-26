@@ -24,17 +24,24 @@ function findJsonReports(dir) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       results = results.concat(findJsonReports(full));
-    } else if (entry.name.endsWith('.json') && !entry.name.endsWith('.html.json') && !entry.name.endsWith('metadata.json') && !entry.name.startsWith('summary-')) {
+    } else if (
+      entry.name.endsWith('.json') &&
+      !entry.name.endsWith('.html.json') &&
+      !entry.name.endsWith('metadata.json') &&
+      !entry.name.startsWith('summary-')
+    ) {
       results.push(full);
     }
   }
-  return results;
+  return results.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
 }
 
 function main() {
   const targetDir = process.argv[2] || 'StrykerOutput/ci';
   const pkgName = process.argv[3] || 'ValueObjects';
   const configFile = process.argv[4] || 'stryker-config.json';
+  const rawExitCode = process.env.STRYKER_EXIT_CODE;
+  const strykerExitOk = rawExitCode === undefined || rawExitCode === '' || Number(rawExitCode) === 0;
 
   const thresholds = loadThresholds(configFile);
   let score = 0;
@@ -70,11 +77,11 @@ function main() {
     }
   }
 
-  const passedGate = score >= thresholds.break && foundReport;
-  let statusLabel = '❌ FAILED';
-  if (score >= thresholds.high) statusLabel = '✅ HIGH';
-  else if (score >= thresholds.low) statusLabel = '🟡 LOW';
-  else if (score >= thresholds.break) statusLabel = '🟠 WARNING';
+  const passedGate = foundReport && total > 0 && strykerExitOk && score >= thresholds.break;
+  let statusLabel = 'FAILED';
+  if (passedGate && score >= thresholds.high) statusLabel = 'HIGH';
+  else if (passedGate && score >= thresholds.low) statusLabel = 'LOW';
+  else if (passedGate && score >= thresholds.break) statusLabel = 'WARNING';
 
   const sha = process.env.GITHUB_SHA || 'unknown';
   const repo = process.env.GITHUB_REPOSITORY || '';
@@ -82,7 +89,6 @@ function main() {
   const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com';
   const runUrl = repo && runId ? `${serverUrl}/${repo}/actions/runs/${runId}` : '';
 
-  // Save metadata artifact
   const metadata = {
     package: pkgName,
     commit_sha: sha,
@@ -90,6 +96,7 @@ function main() {
     mutation_score: score,
     mutants_killed: killed,
     total_mutants: total,
+    stryker_exit_code: rawExitCode !== undefined && rawExitCode !== '' ? Number(rawExitCode) : 0,
     threshold_high: thresholds.high,
     threshold_low: thresholds.low,
     threshold_break: thresholds.break,
@@ -101,7 +108,6 @@ function main() {
   fs.mkdirSync('StrykerOutput', { recursive: true });
   fs.writeFileSync(path.join('StrykerOutput', `summary-${pkgName}.json`), JSON.stringify(metadata, null, 2));
 
-  // Write Step Summary
   const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (stepSummaryPath) {
     const summary = `
@@ -118,7 +124,6 @@ function main() {
     fs.appendFileSync(stepSummaryPath, summary);
   }
 
-  // Set GitHub Output
   const outputPath = process.env.GITHUB_OUTPUT;
   if (outputPath) {
     fs.appendFileSync(outputPath, `score=${score}\n`);

@@ -54,10 +54,18 @@ public readonly record struct BusinessDate : IValueObject<BusinessDate>, ICompar
     /// <returns>A value indicating the relative order of the dates being compared.</returns>
     public int CompareTo(BusinessDate other) => Value.CompareTo(other.Value);
 
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="BusinessDate"/></exception>
+    /// <summary>
+    /// Compares this instance with a specified object and returns an indication of their relative sort order.
+    /// </summary>
+    /// <param name="obj">An object to compare, or <see langword="null"/>.</param>
+    /// <returns>A signed integer indicating the relative order of this instance and <paramref name="obj"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="BusinessDate"/>.</exception>
     public int CompareTo(object? obj) =>
-        obj is BusinessDate other ? CompareTo(other) : throw new ArgumentException("Object is not a BusinessDate", nameof(obj));
+        obj is null
+            ? 1
+            : obj is BusinessDate other
+                ? CompareTo(other)
+                : throw new ArgumentException("Object is not a BusinessDate", nameof(obj));
 
     /// <summary>
     /// Determines whether the left business date is earlier than the right business date.
@@ -96,7 +104,9 @@ public readonly record struct BusinessDate : IValueObject<BusinessDate>, ICompar
 
     /// <inheritdoc cref="IFormattable.ToString(string?, IFormatProvider?)"/>
     public string ToString(string? format, IFormatProvider? formatProvider) =>
-        Value.ToString(format ?? "yyyy-MM-dd", formatProvider ?? CultureInfo.InvariantCulture);
+        IsInitialized
+            ? Value.ToString(format ?? "yyyy-MM-dd", formatProvider ?? CultureInfo.InvariantCulture)
+            : string.Empty;
 
     /// <inheritdoc/>
     public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider) =>
@@ -108,7 +118,8 @@ public readonly record struct BusinessDate : IValueObject<BusinessDate>, ICompar
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="BusinessDate"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid date format</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid date format.</exception>
     public static BusinessDate Parse(string s, IFormatProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -151,7 +162,7 @@ public readonly record struct BusinessDate : IValueObject<BusinessDate>, ICompar
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="BusinessDate"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid date format</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid date format.</exception>
     public static BusinessDate Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
     {
         if (DateOnly.TryParse(s, provider ?? CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly date))

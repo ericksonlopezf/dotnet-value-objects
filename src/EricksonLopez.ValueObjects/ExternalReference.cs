@@ -6,15 +6,11 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents a reference code assigned by an external system (e.g., third-party API ID,
 /// payment gateway reference, bank transaction ID, integration correlation key).
-///
-/// <para><b>Case is preserved as-is.</b> External systems may be case-sensitive; normalizing
-/// to uppercase would destroy information and break reconciliation with those systems.</para>
-///
-/// <para><b>Rules:</b> Required, 1–200 chars, leading/trailing whitespace trimmed, no control
-/// characters. No pattern restriction — external references may be UUIDs, tokens,
-/// numeric IDs, base64 strings, or any format defined by the third party.</para>
-/// <para><b>Used by:</b> ERP, FE, CRM, SaaS, Treasury</para>
 /// </summary>
+/// <remarks>
+/// <para>Case is preserved as-is because external systems may be case-sensitive and uppercasing would destroy reconciliation data.</para>
+/// <para>Rules: required, 1-200 characters after trimming leading and trailing whitespace, no control characters, and no format restriction.</para>
+/// </remarks>
 public sealed record ExternalReference : StringValueObject<ExternalReference>
 {
     private ExternalReference(string value) : base(value) { }

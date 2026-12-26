@@ -28,7 +28,7 @@ public sealed class PositionTitleTests
         PositionTitle.Create(new string('a', 121)).Error.Code.Should().Be("PositionTitle.TooLong");
         var invalid = PositionTitle.Create("Position<title>");
         invalid.Error.Code.Should().Be("PositionTitle.InvalidFormat");
-        invalid.Error.Description.Should().Be("Position title must contain valid letters, spaces, and punctuation.");
+        invalid.Error.Description.Should().Be("Position title must contain valid letters, digits, spaces, and punctuation.");
     }
 }
 

@@ -1,7 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Buffers;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using EricksonLopez.Result;
@@ -10,28 +10,27 @@ namespace EricksonLopez.ValueObjects;
 
 /// <summary>
 /// Centralized validation and normalization pipeline for string-based Value Objects.
-/// Ensures consistent behavior across all VOs: control character rejection,
-/// whitespace normalization, length validation, and pattern matching.
-///
-/// <para>This class is internal to prevent consumers from bypassing VO factories.</para>
-///
-/// <para><b>Numeric validation</b> (decimal scale checks) lives in <see cref="NumericValidation"/>.</para>
+/// Ensures consistent behavior across all VOs: unpaired UTF-16 surrogate rejection, control character rejection,
+/// whitespace normalization, length validation, and timeout-bounded pattern matching.
 /// </summary>
 internal static partial class StringPipeline
 {
-    [GeneratedRegex(@"^[\p{L}\p{M}' .-]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[\p{L}\p{M}'\u2019 .-]+$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex HumanNameRegex();
 
-    [GeneratedRegex(@"^[\p{L}\p{M}\p{N}&.,'()/#@+ -]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[\p{L}\p{M}\p{N}&.,'\u2019()/#@+:; -]+$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex BusinessNameRegex();
 
-    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9._/-]*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9._/-]*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex CodeRegex();
 
-    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9 ._/-]*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9 ._/-]*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex LooseIdentifierRegex();
 
-    /// <summary>Gets the regular expression pattern for human names (letters, marks, apostrophes, spaces, periods, hyphens).</summary>
+    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9 ._/@|:+-]*$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
+    private static partial Regex AuditActorRegex();
+
+    /// <summary>Gets the regular expression pattern for human names (letters, marks, ASCII/typographic apostrophes, spaces, periods, hyphens).</summary>
     public static Regex HumanNamePattern => HumanNameRegex();
 
     /// <summary>Gets the regular expression pattern for business names (letters, marks, digits, common punctuation).</summary>
@@ -43,19 +42,12 @@ internal static partial class StringPipeline
     /// <summary>Gets the regular expression pattern for loose identifiers (alphanumeric, spaces, periods, underscores, slashes, hyphens).</summary>
     public static Regex LooseIdentifierPattern => LooseIdentifierRegex();
 
+    /// <summary>Gets the regular expression pattern for audit actor identifiers (supports email `@`, OAuth `|`, URN `:`, and `+`).</summary>
+    public static Regex AuditActorPattern => AuditActorRegex();
+
     /// <summary>
     /// Validates and constructs a value object through the standard normalization and validation pipeline.
     /// </summary>
-    /// <typeparam name="T">The type of value object to construct upon successful validation.</typeparam>
-    /// <param name="value">The raw input string to validate.</param>
-    /// <param name="fieldName">The name of the field used for error reporting.</param>
-    /// <param name="minLength">The minimum required character length.</param>
-    /// <param name="maxLength">The maximum permitted character length.</param>
-    /// <param name="factory">The factory function to instantiate the target value object.</param>
-    /// <param name="normalize">The optional normalization function applied before length and pattern checks.</param>
-    /// <param name="pattern">The optional regular expression pattern that the normalized value must match.</param>
-    /// <param name="patternMessage">The custom error message to use when pattern matching fails.</param>
-    /// <returns>A successful <see cref="Result{T}"/> containing the created value object, or a validation failure.</returns>
     public static Result<T> Required<T>(
         string? value,
         string fieldName,
@@ -66,15 +58,38 @@ internal static partial class StringPipeline
         Regex? pattern = null,
         string? patternMessage = null)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        if (value is null || string.IsNullOrWhiteSpace(value))
         {
             return Result<T>.Failure(Error.Validation(
                 $"{fieldName}.Required",
                 $"{fieldName} is required."));
         }
 
+        int preAllocationCeiling = Math.Max(4_096, (int)Math.Min((long)maxLength * 4L, 40_000L));
+        if (value.Length > preAllocationCeiling)
+        {
+            return Result<T>.Failure(Error.Validation(
+                $"{fieldName}.TooLong",
+                $"{fieldName} must contain at most {maxLength} characters."));
+        }
+
+        if (ContainsUnpairedSurrogate(value.AsSpan()))
+        {
+            return Result<T>.Failure(Error.Validation(
+                $"{fieldName}.ControlCharacters",
+                $"{fieldName} contains malformed UTF-16 surrogate characters."));
+        }
+
         string trimmed = value.Trim();
         string rawNormalized = normalize is null ? trimmed : normalize(trimmed).Trim();
+
+        if (ContainsUnpairedSurrogate(rawNormalized.AsSpan()))
+        {
+            return Result<T>.Failure(Error.Validation(
+                $"{fieldName}.ControlCharacters",
+                $"{fieldName} contains malformed UTF-16 surrogate characters."));
+        }
+
         string normalized = rawNormalized.Normalize(NormalizationForm.FormC);
 
         if (ContainsControlCharacters(normalized))
@@ -98,7 +113,7 @@ internal static partial class StringPipeline
                 $"{fieldName} must contain at most {maxLength} characters."));
         }
 
-        if (pattern is not null && !pattern.IsMatch(normalized))
+        if (pattern is not null && !SafeIsMatch(pattern, normalized))
         {
             return Result<T>.Failure(Error.Validation(
                 $"{fieldName}.InvalidFormat",
@@ -109,16 +124,23 @@ internal static partial class StringPipeline
     }
 
     /// <summary>
+    /// Evaluates a regular expression safely, treating <see cref="RegexMatchTimeoutException"/> as a non-match validation failure.
+    /// </summary>
+    public static bool SafeIsMatch(Regex pattern, string input)
+    {
+        try
+        {
+            return pattern.IsMatch(input);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Validates and returns the normalized string using standard pipeline rules.
     /// </summary>
-    /// <param name="value">The raw input string to validate.</param>
-    /// <param name="fieldName">The name of the field used for error reporting.</param>
-    /// <param name="minLength">The minimum required character length.</param>
-    /// <param name="maxLength">The maximum permitted character length.</param>
-    /// <param name="normalize">The optional normalization function applied before length and pattern checks.</param>
-    /// <param name="pattern">The optional regular expression pattern that the normalized value must match.</param>
-    /// <param name="patternMessage">The custom error message to use when pattern matching fails.</param>
-    /// <returns>A successful <see cref="Result{T}"/> containing the normalized string, or a validation failure.</returns>
     public static Result<string> RequiredString(
         string? value,
         string fieldName,
@@ -133,10 +155,102 @@ internal static partial class StringPipeline
     }
 
     /// <summary>
+    /// Determines whether the character span contains any unpaired UTF-16 high or low surrogate code unit.
+    /// </summary>
+    public static bool ContainsUnpairedSurrogate(ReadOnlySpan<char> span)
+    {
+        for (int i = 0; i < span.Length; i++)
+        {
+            char c = span[i];
+            if (char.IsHighSurrogate(c))
+            {
+                if (i + 1 >= span.Length || !char.IsLowSurrogate(span[i + 1]))
+                {
+                    return true;
+                }
+
+                i++;
+            }
+            else if (char.IsLowSurrogate(c))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Performs branchless constant-time equality comparison across two UTF-16 strings without leaking content or length match timing.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+    public static bool FixedTimeEquals(string? left, string? right)
+    {
+        if (left is null || right is null)
+        {
+            return left is null && right is null;
+        }
+
+        int leftLen = left.Length;
+        int rightLen = right.Length;
+        int diff = leftLen ^ rightLen;
+        int maxLen = leftLen >= rightLen ? leftLen : rightLen;
+        for (int i = 0; i < maxLen; i++)
+        {
+            int lc = i < leftLen ? left[i] : 0;
+            int rc = i < rightLen ? right[i] : 0;
+            diff |= lc ^ rc;
+        }
+
+        return diff == 0;
+    }
+
+    /// <summary>
+    /// Performs branchless constant-time ordinal comparison across two UTF-16 strings without early exit.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+    public static int FixedTimeCompareTo(string? left, string? right)
+    {
+        if (left is null || right is null)
+        {
+            if (left is null && right is null) return 0;
+            return left is null ? -1 : 1;
+        }
+
+        int leftLen = left.Length;
+        int rightLen = right.Length;
+        int maxLen = leftLen >= rightLen ? leftLen : rightLen;
+        int minLen = leftLen <= rightLen ? leftLen : rightLen;
+
+        int result = 0;
+        int decided = 0;
+
+        for (int i = 0; i < maxLen; i++)
+        {
+            int lc = i < leftLen ? left[i] : 0;
+            int rc = i < rightLen ? right[i] : 0;
+            int diff = lc - rc;
+
+            int inCommon = (i - minLen) >> 31;
+            int nonZero = (diff | -diff) >> 31;
+            int sign = (diff >> 31) | 1;
+            int selectMask = ~decided & inCommon & nonZero;
+
+            result |= selectMask & sign;
+            decided |= selectMask;
+        }
+
+        int lenDiff = leftLen - rightLen;
+        int lenNonZero = (lenDiff | -lenDiff) >> 31;
+        int lenSign = (lenDiff >> 31) | 1;
+        result |= ~decided & lenNonZero & lenSign;
+
+        return result;
+    }
+
+    /// <summary>
     /// Trims and collapses multiple whitespace characters into a single space.
     /// </summary>
-    /// <param name="value">The raw string to process.</param>
-    /// <returns>The string with collapsed whitespace.</returns>
     public static string CollapseWhitespace(string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
@@ -169,66 +283,62 @@ internal static partial class StringPipeline
         return builder.ToString();
     }
 
-    /// <summary>
-    /// Normalizes a human name by trimming and collapsing multiple spaces into a single space.
-    /// </summary>
-    /// <param name="value">The raw human name string to normalize.</param>
-    /// <returns>The normalized human name string.</returns>
+    /// <summary>Normalizes a human name by trimming and collapsing multiple spaces into a single space.</summary>
     public static string NormalizeHumanName(string value) => CollapseWhitespace(value);
 
-    /// <summary>
-    /// Normalizes a business name by trimming and collapsing multiple spaces into a single space.
-    /// </summary>
-    /// <param name="value">The raw business name string to normalize.</param>
-    /// <returns>The normalized business name string.</returns>
+    /// <summary>Normalizes a business name by trimming and collapsing multiple spaces into a single space.</summary>
     public static string NormalizeBusinessName(string value) => CollapseWhitespace(value);
 
-    /// <summary>
-    /// Trims and converts the string to uppercase invariant.
-    /// </summary>
-    /// <param name="value">The raw string to normalize.</param>
-    /// <returns>The trimmed uppercase string.</returns>
+    /// <summary>Trims and converts the string to uppercase invariant.</summary>
     public static string NormalizeTrimUpper(string value) => value.Trim().ToUpperInvariant();
 
-    /// <summary>
-    /// Collapses whitespace and converts the code to uppercase invariant.
-    /// </summary>
-    /// <param name="value">The raw code string to normalize.</param>
-    /// <returns>The normalized uppercase code string.</returns>
+    /// <summary>Collapses whitespace and converts the code to uppercase invariant.</summary>
     public static string NormalizeCode(string value) => CollapseWhitespace(value).ToUpperInvariant();
 
-    /// <summary>
-    /// Trims and converts the string to lowercase invariant.
-    /// </summary>
-    /// <param name="value">The raw string to normalize.</param>
-    /// <returns>The trimmed lowercase string.</returns>
+    /// <summary>Trims and converts the string to lowercase invariant.</summary>
     public static string NormalizeLower(string value) => value.Trim().ToLowerInvariant();
 
-    private static readonly SearchValues<char> AsciiControlChars = SearchValues.Create(
-        "\0\u0001\u0002\u0003\u0004\u0005\u0006\a\b\t\n\v\f\r\u000e\u000f" +
-        "\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f\u007f");
+    /// <summary>
+    /// Determines whether the string contains any Unicode control, format (BiDi/zero-width), unassigned, or unpaired surrogate characters in a single O(N) pass.
+    /// </summary>
+    public static bool ContainsControlCharacters(string value) =>
+        value is not null && ContainsControlCharacters(value.AsSpan());
 
     /// <summary>
-    /// Determines whether the string contains any Unicode control characters.
+    /// Determines whether the character span contains any Unicode control, format (BiDi/zero-width), unassigned, or unpaired surrogate characters in a single O(N) pass.
     /// </summary>
-    /// <param name="value">The string to inspect.</param>
-    /// <returns><see langword="true"/> if the string contains control characters; otherwise, <see langword="false"/>.</returns>
-    public static bool ContainsControlCharacters(string value)
+    public static bool ContainsControlCharacters(ReadOnlySpan<char> span)
     {
-        ReadOnlySpan<char> span = value.AsSpan();
-        if (span.IndexOfAny(AsciiControlChars) >= 0)
+        for (int i = 0; i < span.Length; i++)
         {
-            return true;
-        }
+            char c = span[i];
+            if (c <= 0x007F)
+            {
+                if (c < 0x0020 || c == 0x007F)
+                {
+                    return true;
+                }
 
-        foreach (char character in span)
-        {
-            if (char.IsControl(character))
+                continue;
+            }
+
+            if (char.IsHighSurrogate(c))
+            {
+                if (i + 1 >= span.Length || !char.IsLowSurrogate(span[i + 1]))
+                {
+                    return true;
+                }
+
+                i++;
+                continue;
+            }
+
+            if (char.IsLowSurrogate(c) || char.IsControl(c))
             {
                 return true;
             }
 
-            UnicodeCategory category = char.GetUnicodeCategory(character);
+            UnicodeCategory category = char.GetUnicodeCategory(c);
             if (category is UnicodeCategory.Format or UnicodeCategory.OtherNotAssigned)
             {
                 return true;
@@ -240,10 +350,7 @@ internal static partial class StringPipeline
 
     /// <summary>
     /// Strips Unicode Category 'Format' (Cf) characters (e.g. Zero-Width Non-Joiner, RTL marks) from the string.
-    /// This prevents canonicalization bypasses where invisible characters alter the string's byte representation.
     /// </summary>
-    /// <param name="value">The raw string to sanitize.</param>
-    /// <returns>The sanitized string devoid of format characters.</returns>
     public static string StripFormatCharacters(string value)
     {
         if (string.IsNullOrEmpty(value)) return value;
@@ -256,7 +363,7 @@ internal static partial class StringPipeline
                 builder.Append(c);
             }
         }
+
         return builder.ToString();
     }
 }
-

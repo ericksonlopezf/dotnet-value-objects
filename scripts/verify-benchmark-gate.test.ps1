@@ -1,10 +1,13 @@
-﻿# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 # Unit tests for verify-benchmark-gate.ps1
 
-$scriptPath = Join-Path $PSScriptRoot "verify-benchmark-gate.ps1"
-$testTempDir = Join-Path $PSScriptRoot "temp-bench-test"
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
 
-if (Test-Path $testTempDir) { Remove-Item -Path $testTempDir -Recurse -Force }
+$scriptPath = Join-Path $PSScriptRoot "verify-benchmark-gate.ps1"
+$testTempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("elvo-bench-gate-test-" + [Guid]::NewGuid().ToString("N"))
+$shellExe = (Get-Process -Id $PID).MainModule.FileName
+
 New-Item -ItemType Directory -Path (Join-Path $testTempDir "reports") -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $testTempDir "baseline") -Force | Out-Null
 
@@ -12,10 +15,11 @@ $reportsDir = Join-Path $testTempDir "reports"
 $baselineDir = Join-Path $testTempDir "baseline"
 $baselineFile = Join-Path $baselineDir "baseline.json"
 
-function Run-Gate($repDir, $baseFile, [double]$threshold = 5.0) {
+function Run-Gate($repDir, $baseFile, [double]$threshold = 5.0, [switch]$failOnMissing) {
+    $extraFlag = if ($failOnMissing) { " -FailOnMissingReports" } else { "" }
     $pinfo = New-Object System.Diagnostics.ProcessStartInfo
-    $pinfo.FileName = "powershell.exe"
-    $pinfo.Arguments = "-ExecutionPolicy Bypass -File `"$scriptPath`" -ReportDir `"$repDir`" -BaselinePath `"$baseFile`" -MaxLatencyRegressionPercent $threshold"
+    $pinfo.FileName = $shellExe
+    $pinfo.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`" -ReportDir `"$repDir`" -BaselinePath `"$baseFile`" -MaxLatencyRegressionPercent $threshold$extraFlag"
     $pinfo.RedirectStandardOutput = $true
     $pinfo.RedirectStandardError = $true
     $pinfo.UseShellExecute = $false
@@ -33,134 +37,114 @@ function Run-Gate($repDir, $baseFile, [double]$threshold = 5.0) {
     }
 }
 
-Write-Host "Running tests for verify-benchmark-gate.ps1...`n" -ForegroundColor Cyan
+Write-Host "Running tests for verify-benchmark-gate.ps1 (using $shellExe)...`n" -ForegroundColor Cyan
 
-# Test 1: No reports found (should exit 0 with warning)
-{
-    $emptyDir = Join-Path $testTempDir "empty"
-    New-Item -ItemType Directory -Path $emptyDir -Force | Out-Null
-    $res = Run-Gate $emptyDir $baselineFile
-    if ($res.ExitCode -eq 0 -and $res.Stdout -match "No BenchmarkDotNet JSON reports") {
-        Write-Host "✅ Test 1 Passed: Missing reports directory exits 0 with warning." -ForegroundColor Green
-    } else {
-        Write-Error "❌ Test 1 Failed: Expected exit 0 with warning, got exit $($res.ExitCode)"
-    }
-}
-
-# Test 2: Clean 0B and within baseline
-{
-    $baselineData = @{
-        Benchmarks = @{
-            "Bind_Success_TState" = @{ MeanNs = 10.0; AllocatedBytes = 0 }
-            "Map_Success_TState"  = @{ MeanNs = 5.0;  AllocatedBytes = 0 }
-            "Success_NonGeneric"   = @{ MeanNs = 1.0;  AllocatedBytes = 0 }
+try {
+    # Test 1: Missing reports exits 0 by default, and exits 1 with -FailOnMissingReports
+    & {
+        $emptyDir = Join-Path $testTempDir "empty"
+        New-Item -ItemType Directory -Path $emptyDir -Force | Out-Null
+        $resWarn = Run-Gate $emptyDir $baselineFile
+        if ($resWarn.ExitCode -ne 0 -or $resWarn.Stdout -notmatch "No BenchmarkDotNet JSON reports") {
+            throw "Test 1a Failed: Expected exit 0 with warning, got exit $($resWarn.ExitCode)"
         }
-    } | ConvertTo-Json -Depth 5
-    Set-Content -Path $baselineFile -Value $baselineData -Encoding utf8
-
-    $reportData = @{
-        Title = "CleanReport"
-        Benchmarks = @(
-            @{
-                Method = "Bind_Success_TState"
-                Statistics = @{ Mean = 10.2 } # +2% (<= 5%)
-                Memory = @{ BytesAllocatedPerOperation = 0 }
-            },
-            @{
-                Method = "Map_Success_TState"
-                Statistics = @{ Mean = 4.9 } # -2%
-                Memory = @{ BytesAllocatedPerOperation = 0 }
-            },
-            @{
-                Method = "Success_NonGeneric"
-                Statistics = @{ Mean = 1.03 } # +3%
-                Memory = @{ BytesAllocatedPerOperation = 0 }
-            }
-        )
-    } | ConvertTo-Json -Depth 5
-    Set-Content -Path (Join-Path $reportsDir "BenchmarkRun-clean-report.json") -Value $reportData -Encoding utf8
-
-    $res = Run-Gate $reportsDir $baselineFile
-    if ($res.ExitCode -eq 0 -and $res.Stdout -match "BENCHMARK GATE PASSED") {
-        Write-Host "✅ Test 2 Passed: Clean 0B and valid latency passes gate." -ForegroundColor Green
-    } else {
-        Write-Error "❌ Test 2 Failed: Expected pass, got exit $($res.ExitCode). Stdout: $($res.Stdout)"
-    }
-}
-
-# Test 3: Zero-Allocation violation (AllocatedBytes > 0 on hot path)
-{
-    $badAllocReport = @{
-        Title = "BadAllocReport"
-        Benchmarks = @(
-            @{
-                Method = "Bind_Success_TState"
-                Statistics = @{ Mean = 10.0 }
-                Memory = @{ BytesAllocatedPerOperation = 24 } # VIOLATION!
-            }
-        )
-    } | ConvertTo-Json -Depth 5
-    Set-Content -Path (Join-Path $reportsDir "BenchmarkRun-clean-report.json") -Value $badAllocReport -Encoding utf8
-
-    $res = Run-Gate $reportsDir $baselineFile
-    if ($res.ExitCode -eq 1 -and $res.Stdout -match "Zero-allocation invariant VIOLATED") {
-        Write-Host "✅ Test 3 Passed: Hot-path allocation (> 0 B) triggers gate failure." -ForegroundColor Green
-    } else {
-        Write-Error "❌ Test 3 Failed: Expected failure on allocation > 0, got exit $($res.ExitCode)"
-    }
-}
-
-# Test 4: Latency regression violation (> 5% slower than baseline)
-{
-    $badLatencyReport = @{
-        Title = "BadLatencyReport"
-        Benchmarks = @(
-            @{
-                Method = "Success_NonGeneric"
-                Statistics = @{ Mean = 1.15 } # +15% vs baseline 1.0 (threshold 5%)
-                Memory = @{ BytesAllocatedPerOperation = 0 }
-            }
-        )
-    } | ConvertTo-Json -Depth 5
-    Set-Content -Path (Join-Path $reportsDir "BenchmarkRun-clean-report.json") -Value $badLatencyReport -Encoding utf8
-
-    $res = Run-Gate $reportsDir $baselineFile -threshold 5.0
-    if ($res.ExitCode -eq 1 -and $res.Stdout -match "Latency regressed") {
-        Write-Host "✅ Test 4 Passed: Latency regression (+15% > +5%) triggers gate failure." -ForegroundColor Green
-    } else {
-        Write-Error "❌ Test 4 Failed: Expected failure on latency regression, got exit $($res.ExitCode)"
-    }
-}
-
-# Test 5: Domain-specific / baseline-declared ZeroAlloc method violation (non-Result method)
-{
-    $domainBaseline = @{
-        Benchmarks = @{
-            "CustomCrypto_Hash" = @{ MeanNs = 100.0; AllocatedBytes = 0; ZeroAlloc = $true }
+        $resStrict = Run-Gate $emptyDir $baselineFile -failOnMissing
+        if ($resStrict.ExitCode -ne 1) {
+            throw "Test 1b Failed: Expected exit 1 when -FailOnMissingReports is passed, got $($resStrict.ExitCode)"
         }
-    } | ConvertTo-Json -Depth 5
-    Set-Content -Path $baselineFile -Value $domainBaseline -Encoding utf8
+        Write-Host "[PASS] Test 1 Passed: Missing reports directory handles warning vs -FailOnMissingReports." -ForegroundColor Green
+    }
 
-    $domainReport = @{
-        Title = "DomainReport"
-        Benchmarks = @(
-            @{
-                Method = "CustomCrypto_Hash"
-                Statistics = @{ Mean = 100.0 }
-                Memory = @{ BytesAllocatedPerOperation = 16 } # VIOLATION!
+    # Test 2: Clean 0B and within baseline (including ValueObjects hot-path names)
+    & {
+        $baselineData = @{
+            Benchmarks = @{
+                "Money_Add"               = @{ MeanNs = 10.0; AllocatedBytes = 0; ZeroAlloc = $true }
+                "ParseCurrencyCode_Span"  = @{ MeanNs = 5.0;  AllocatedBytes = 0; ZeroAlloc = $true }
+                "Success_NonGeneric"      = @{ MeanNs = 1.0;  AllocatedBytes = 0 }
             }
-        )
-    } | ConvertTo-Json -Depth 5
-    Set-Content -Path (Join-Path $reportsDir "BenchmarkRun-clean-report.json") -Value $domainReport -Encoding utf8
+        } | ConvertTo-Json -Depth 5
+        [System.IO.File]::WriteAllText($baselineFile, $baselineData, [System.Text.UTF8Encoding]::new($false))
 
-    $res = Run-Gate $reportsDir $baselineFile
-    if ($res.ExitCode -eq 1 -and $res.Stdout -match "Zero-allocation invariant VIOLATED: Method 'CustomCrypto_Hash'") {
-        Write-Host "✅ Test 5 Passed: Baseline-declared zero-alloc method triggers failure when allocating > 0 B." -ForegroundColor Green
-    } else {
-        Write-Error "❌ Test 5 Failed: Expected failure for CustomCrypto_Hash, got exit $($res.ExitCode)"
+        $reportData = @{
+            Title = "CleanReport"
+            Benchmarks = @(
+                @{ Method = "Money_Add";              Statistics = @{ Mean = 10.2 }; Memory = @{ BytesAllocatedPerOperation = 0 } },
+                @{ Method = "ParseCurrencyCode_Span"; Statistics = @{ Mean = 4.9 };  Memory = @{ BytesAllocatedPerOperation = 0 } },
+                @{ Method = "Success_NonGeneric";     Statistics = @{ Mean = 1.03 }; Memory = @{ BytesAllocatedPerOperation = 0 } }
+            )
+        } | ConvertTo-Json -Depth 5
+        [System.IO.File]::WriteAllText((Join-Path $reportsDir "BenchmarkRun-clean-report.json"), $reportData, [System.Text.UTF8Encoding]::new($false))
+
+        $res = Run-Gate $reportsDir $baselineFile
+        if ($res.ExitCode -ne 0 -or $res.Stdout -notmatch "BENCHMARK GATE PASSED") {
+            throw "Test 2 Failed: Expected pass, got exit $($res.ExitCode). Stdout: $($res.Stdout)"
+        }
+        Write-Host "[PASS] Test 2 Passed: Clean 0B ValueObjects hot paths and valid latency pass gate." -ForegroundColor Green
+    }
+
+    # Test 3: Zero-Allocation violation on ValueObjects hot path (Money_Add > 0 B)
+    & {
+        $badAllocReport = @{
+            Title = "BadAllocReport"
+            Benchmarks = @(
+                @{ Method = "Money_Add"; Statistics = @{ Mean = 10.0 }; Memory = @{ BytesAllocatedPerOperation = 24 } }
+            )
+        } | ConvertTo-Json -Depth 5
+        [System.IO.File]::WriteAllText((Join-Path $reportsDir "BenchmarkRun-clean-report.json"), $badAllocReport, [System.Text.UTF8Encoding]::new($false))
+
+        $res = Run-Gate $reportsDir $baselineFile
+        if ($res.ExitCode -ne 1 -or $res.Stdout -notmatch "Zero-allocation invariant VIOLATED") {
+            throw "Test 3 Failed: Expected failure on Money_Add allocation > 0, got exit $($res.ExitCode)"
+        }
+        Write-Host "[PASS] Test 3 Passed: Hot-path allocation (> 0 B) on Money_Add triggers gate failure." -ForegroundColor Green
+    }
+
+    # Test 4: Latency regression violation (> 5% slower than baseline)
+    & {
+        $badLatencyReport = @{
+            Title = "BadLatencyReport"
+            Benchmarks = @(
+                @{ Method = "Success_NonGeneric"; Statistics = @{ Mean = 1.15 }; Memory = @{ BytesAllocatedPerOperation = 0 } }
+            )
+        } | ConvertTo-Json -Depth 5
+        [System.IO.File]::WriteAllText((Join-Path $reportsDir "BenchmarkRun-clean-report.json"), $badLatencyReport, [System.Text.UTF8Encoding]::new($false))
+
+        $res = Run-Gate $reportsDir $baselineFile -threshold 5.0
+        if ($res.ExitCode -ne 1 -or $res.Stdout -notmatch "Latency regressed") {
+            throw "Test 4 Failed: Expected failure on latency regression, got exit $($res.ExitCode)"
+        }
+        Write-Host "[PASS] Test 4 Passed: Latency regression (+15% > +5%) triggers gate failure." -ForegroundColor Green
+    }
+
+    # Test 5: Baseline-declared ZeroAlloc method violation
+    & {
+        $domainBaseline = @{
+            Benchmarks = @{
+                "CustomCrypto_Hash" = @{ MeanNs = 100.0; AllocatedBytes = 0; ZeroAlloc = $true }
+            }
+        } | ConvertTo-Json -Depth 5
+        [System.IO.File]::WriteAllText($baselineFile, $domainBaseline, [System.Text.UTF8Encoding]::new($false))
+
+        $domainReport = @{
+            Title = "DomainReport"
+            Benchmarks = @(
+                @{ Method = "CustomCrypto_Hash"; Statistics = @{ Mean = 100.0 }; Memory = @{ BytesAllocatedPerOperation = 16 } }
+            )
+        } | ConvertTo-Json -Depth 5
+        [System.IO.File]::WriteAllText((Join-Path $reportsDir "BenchmarkRun-clean-report.json"), $domainReport, [System.Text.UTF8Encoding]::new($false))
+
+        $res = Run-Gate $reportsDir $baselineFile
+        if ($res.ExitCode -ne 1 -or $res.Stdout -notmatch "Zero-allocation invariant VIOLATED: Method 'CustomCrypto_Hash'") {
+            throw "Test 5 Failed: Expected failure for CustomCrypto_Hash, got exit $($res.ExitCode)"
+        }
+        Write-Host "[PASS] Test 5 Passed: Baseline-declared zero-alloc method triggers failure when allocating > 0 B." -ForegroundColor Green
+    }
+
+    Write-Host "`nAll 5 verify-benchmark-gate executable tests passed successfully!" -ForegroundColor Green
+}
+finally {
+    if (Test-Path $testTempDir) {
+        Remove-Item -Path $testTempDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
-
-# Cleanup
-Remove-Item -Path $testTempDir -Recurse -Force
-Write-Host "`nAll verify-benchmark-gate tests passed successfully!" -ForegroundColor Green

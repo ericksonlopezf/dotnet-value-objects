@@ -174,17 +174,17 @@ public sealed class AdversarialAuditTests
         // Money
         default(Money).Amount.Should().Be(0m);
         default(Money).Currency.ToString().Should().Be(string.Empty);
-        default(Money).ToString().Should().Be("0.00");
+        default(Money).ToString().Should().Be(string.Empty);
 
         // CurrencyCode
-        default(CurrencyCode).Value.Should().BeNull();
+        default(CurrencyCode).Value.Should().Be(string.Empty);
         default(CurrencyCode).ToString().Should().Be(string.Empty);
         default(CurrencyCode).DecimalPlaces.Should().Be(2);
 
         // Percentage
         default(Percentage).Value.Should().Be(0m);
         default(Percentage).Fraction.Should().Be(0m);
-        default(Percentage).ToString().Should().Be("0%");
+        default(Percentage).ToString().Should().Be(string.Empty);
 
         // TaxRate
         default(TaxRate).Value.Should().Be(0m);
@@ -206,7 +206,7 @@ public sealed class AdversarialAuditTests
         // DateRange
         default(DateRange).Start.Should().Be(DateOnly.MinValue);
         default(DateRange).End.Should().Be(DateOnly.MinValue);
-        default(DateRange).DurationInDays.Should().Be(1);
+        default(DateRange).DurationInDays.Should().Be(0);
 
         // Range<int>
         default(Range<int>).Start.Should().Be(0);

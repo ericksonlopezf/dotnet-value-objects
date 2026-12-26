@@ -27,7 +27,7 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
     /// <summary>
     /// Gets the total number of calendar days spanned by the range (inclusive).
     /// </summary>
-    public int DurationInDays => End.DayNumber - Start.DayNumber + 1;
+    public int DurationInDays => IsInitialized ? End.DayNumber - Start.DayNumber + 1 : 0;
 
     /// <summary>
     /// Gets the inclusive number of calendar days spanned by the range (equivalent to <see cref="DurationInDays"/>).
@@ -37,7 +37,7 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
     /// <summary>
     /// Gets the difference in calendar days between start and end (exclusive of boundary point).
     /// </summary>
-    public int DaysDifference => End.DayNumber - Start.DayNumber;
+    public int DaysDifference => IsInitialized ? End.DayNumber - Start.DayNumber : 0;
 
     /// <summary>
     /// Gets a value indicating whether this instance has been explicitly initialized and does not represent the default struct state.
@@ -80,14 +80,14 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
     /// </summary>
     /// <param name="date">The date to check.</param>
     /// <returns><see langword="true"/> if the date is within the inclusive range; otherwise, <see langword="false"/>.</returns>
-    public bool Contains(DateOnly date) => date >= Start && date <= End;
+    public bool Contains(DateOnly date) => IsInitialized && date >= Start && date <= End;
 
     /// <summary>
     /// Determines whether this date range overlaps with another date range.
     /// </summary>
     /// <param name="other">The other date range to check for overlap.</param>
     /// <returns><see langword="true"/> if the ranges overlap; otherwise, <see langword="false"/>.</returns>
-    public bool Overlaps(DateRange other) => Start <= other.End && other.Start <= End;
+    public bool Overlaps(DateRange other) => IsInitialized && other.IsInitialized && Start <= other.End && other.Start <= End;
 
     /// <summary>
     /// Compares this date range with another date range.
@@ -103,10 +103,18 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
         return startComparison != 0 ? startComparison : End.CompareTo(other.End);
     }
 
-    /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="DateRange"/></exception>
+    /// <summary>
+    /// Compares this instance with a specified object and returns an indication of their relative sort order.
+    /// </summary>
+    /// <param name="obj">An object to compare, or <see langword="null"/>.</param>
+    /// <returns>A signed integer indicating the relative order of this instance and <paramref name="obj"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="DateRange"/>.</exception>
     public int CompareTo(object? obj) =>
-        obj is DateRange other ? CompareTo(other) : throw new ArgumentException("Object is not a DateRange", nameof(obj));
+        obj is null
+            ? 1
+            : obj is DateRange other
+                ? CompareTo(other)
+                : throw new ArgumentException("Object is not a DateRange", nameof(obj));
 
     /// <summary>
     /// Determines whether the left date range is earlier than the right date range.
@@ -141,7 +149,8 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
     public static bool operator >=(DateRange left, DateRange right) => left.CompareTo(right) >= 0;
 
     /// <inheritdoc/>
-    public override string ToString() => $"[{Start:yyyy-MM-dd} .. {End:yyyy-MM-dd}]";
+    public override string ToString() =>
+        IsInitialized ? $"[{Start:yyyy-MM-dd} .. {End:yyyy-MM-dd}]" : string.Empty;
 
     /// <summary>
     /// Parses a string into a <see cref="DateRange"/>.
@@ -149,9 +158,13 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
     /// <param name="s">The string to parse (e.g. <c>"[2026-01-01 .. 2026-12-31]"</c> or <c>"2026-01-01..2026-12-31"</c>).</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="DateRange"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid format</exception>
-    public static DateRange Parse(string s, IFormatProvider? provider = null) =>
-        TryParse(s.AsSpan(), provider, out var res) ? res : throw new FormatException($"Invalid DateRange: '{s}'.");
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid format.</exception>
+    public static DateRange Parse(string s, IFormatProvider? provider = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return TryParse(s.AsSpan(), provider, out var res) ? res : throw new FormatException($"Invalid DateRange: '{s}'.");
+    }
 
     /// <summary>
     /// Parses a span of characters into a <see cref="DateRange"/>.
@@ -159,6 +172,7 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="DateRange"/>.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid format.</exception>
     public static DateRange Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null) =>
         TryParse(s, provider, out var res) ? res : throw new FormatException($"Invalid DateRange: '{s.ToString()}'.");
 
@@ -204,8 +218,9 @@ public readonly record struct DateRange : IValueObject<DateRange>, IComparable<D
         ReadOnlySpan<char> startSpan = trimmed[..separatorIndex].Trim();
         ReadOnlySpan<char> endSpan = trimmed[(separatorIndex + separatorLen)..].Trim();
 
-        if (!DateOnly.TryParse(startSpan, provider, DateTimeStyles.None, out var start) ||
-            !DateOnly.TryParse(endSpan, provider, DateTimeStyles.None, out var end))
+        IFormatProvider effectiveProvider = provider ?? CultureInfo.InvariantCulture;
+        if (!DateOnly.TryParse(startSpan, effectiveProvider, DateTimeStyles.None, out var start) ||
+            !DateOnly.TryParse(endSpan, effectiveProvider, DateTimeStyles.None, out var end))
         {
             result = default;
             return false;

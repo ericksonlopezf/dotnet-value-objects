@@ -6,9 +6,9 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Immutable Value Object representing geographic coordinates on the WGS 84 ellipsoid.
+/// Represents immutable geographic coordinates on the WGS 84 ellipsoid.
 /// </summary>
-public readonly record struct GeoCoordinate : IValueObject<GeoCoordinate>, IParsable<GeoCoordinate>, ISpanParsable<GeoCoordinate>
+public readonly record struct GeoCoordinate : IValueObject<GeoCoordinate>, IFormattable, IParsable<GeoCoordinate>, ISpanParsable<GeoCoordinate>
 {
     private const double EarthRadiusKilometers = 6371.0;
 
@@ -17,6 +17,13 @@ public readonly record struct GeoCoordinate : IValueObject<GeoCoordinate>, IPars
 
     /// <summary>Gets the longitude component in decimal degrees (-180.0 to 180.0).</summary>
     public double Longitude { get; }
+
+    private readonly bool _isInitialized;
+
+    /// <summary>
+    /// Gets a value indicating whether this <see cref="GeoCoordinate"/> instance was initialized through a factory rather than <c>default(GeoCoordinate)</c>.
+    /// </summary>
+    public bool IsInitialized => _isInitialized;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GeoCoordinate"/> with the specified latitude and longitude.
@@ -33,8 +40,9 @@ public readonly record struct GeoCoordinate : IValueObject<GeoCoordinate>, IPars
             throw new ArgumentOutOfRangeException(nameof(longitude), "Longitude must be between -180.0 and 180.0 degrees.");
         }
 
-        Latitude = latitude;
-        Longitude = longitude;
+        Latitude = latitude == 0.0 ? 0.0 : latitude;
+        Longitude = longitude == 0.0 ? 0.0 : longitude;
+        _isInitialized = true;
     }
 
     /// <summary>
@@ -74,20 +82,40 @@ public readonly record struct GeoCoordinate : IValueObject<GeoCoordinate>, IPars
                    Math.Cos(DegreesToRadians(Latitude)) * Math.Cos(DegreesToRadians(target.Latitude)) *
                    Math.Sin(dLon / 2.0) * Math.Sin(dLon / 2.0);
 
-        double c = 2.0 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1.0 - a));
+        double clampedA = Math.Min(1.0, Math.Max(0.0, a));
+        double c = 2.0 * Math.Atan2(Math.Sqrt(clampedA), Math.Sqrt(1.0 - clampedA));
         return EarthRadiusKilometers * c;
     }
 
     /// <summary>
     /// Calculates the great-circle distance to another coordinate in meters.
     /// </summary>
+    /// <param name="target">The destination coordinate.</param>
+    /// <returns>The calculated geodesic distance in meters.</returns>
     public double DistanceToMeters(GeoCoordinate target) => DistanceToKilometers(target) * 1000.0;
 
     private static double DegreesToRadians(double degrees) => degrees * (Math.PI / 180.0);
 
     /// <inheritdoc/>
-    public override string ToString() =>
-        $"{Latitude.ToString("F6", CultureInfo.InvariantCulture)}, {Longitude.ToString("F6", CultureInfo.InvariantCulture)}";
+    public override string ToString() => ToString("F6", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Formats the coordinate using the specified numeric format string (defaults to <c>"F6"</c>; use <c>"G17"</c> or <c>"R"</c> for lossless serialization).
+    /// </summary>
+    /// <param name="format">The numeric format specifier applied to both latitude and longitude.</param>
+    /// <param name="formatProvider">The format provider, or <see cref="CultureInfo.InvariantCulture"/> when <see langword="null"/>.</param>
+    /// <returns>The formatted coordinate string, or <see cref="string.Empty"/> when uninitialized (<c>default(GeoCoordinate)</c>).</returns>
+    public string ToString(string? format, IFormatProvider? formatProvider)
+    {
+        if (!_isInitialized)
+        {
+            return string.Empty;
+        }
+
+        string effectiveFormat = string.IsNullOrEmpty(format) ? "F6" : format!;
+        IFormatProvider effectiveProvider = formatProvider ?? CultureInfo.InvariantCulture;
+        return $"{Latitude.ToString(effectiveFormat, effectiveProvider)}, {Longitude.ToString(effectiveFormat, effectiveProvider)}";
+    }
 
     /// <summary>
     /// Parses a string into a <see cref="GeoCoordinate"/>.
@@ -152,24 +180,78 @@ public readonly record struct GeoCoordinate : IValueObject<GeoCoordinate>, IPars
     /// <returns><see langword="true"/> if parsed successfully; otherwise, <see langword="false"/>.</returns>
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out GeoCoordinate result)
     {
-        int commaIndex = s.IndexOf(',');
-        if (commaIndex < 0)
+        // 1. Try semicolon delimiter first (standard for cultures with decimal comma, e.g. "40,7128; -74,0060")
+        int semicolonIndex = s.IndexOf(';');
+        if (semicolonIndex >= 0)
         {
-            result = default;
-            return false;
+            ReadOnlySpan<char> latSpan = s[..semicolonIndex].Trim();
+            ReadOnlySpan<char> lonSpan = s[(semicolonIndex + 1)..].Trim();
+            if (TryParsePair(latSpan, lonSpan, provider, out result))
+            {
+                return true;
+            }
         }
 
-        ReadOnlySpan<char> latSpan = s[..commaIndex].Trim();
-        ReadOnlySpan<char> lonSpan = s[(commaIndex + 1)..].Trim();
+        // 2. Try comma delimiter (e.g. "40.7128, -74.0060" or with invariant/explicit delimiter)
+        int firstComma = s.IndexOf(',');
+        if (firstComma >= 0)
+        {
+            int nextComma = s[(firstComma + 1)..].IndexOf(',');
+            if (nextComma < 0)
+            {
+                // Exactly one comma: clear delimiter between lat and lon
+                ReadOnlySpan<char> latSpan = s[..firstComma].Trim();
+                ReadOnlySpan<char> lonSpan = s[(firstComma + 1)..].Trim();
+                if (TryParsePair(latSpan, lonSpan, provider, out result))
+                {
+                    return true;
+                }
+            }
+            else
+            {
+                // Multiple commas: could be e.g. "40,7128, -74,0060" where ", " is the coordinate separator
+                int commaSpaceIndex = s.IndexOf(", ");
+                if (commaSpaceIndex >= 0)
+                {
+                    ReadOnlySpan<char> latSpan = s[..commaSpaceIndex].Trim();
+                    ReadOnlySpan<char> lonSpan = s[(commaSpaceIndex + 2)..].Trim();
+                    if (TryParsePair(latSpan, lonSpan, provider, out result))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
 
-        if (double.TryParse(latSpan, NumberStyles.Float, provider ?? CultureInfo.InvariantCulture, out double lat) &&
-            double.TryParse(lonSpan, NumberStyles.Float, provider ?? CultureInfo.InvariantCulture, out double lon))
+        result = default;
+        return false;
+    }
+
+    private static bool TryParsePair(ReadOnlySpan<char> latSpan, ReadOnlySpan<char> lonSpan, IFormatProvider? provider, out GeoCoordinate result)
+    {
+        IFormatProvider effProvider = provider ?? CultureInfo.InvariantCulture;
+        if (double.TryParse(latSpan, NumberStyles.Float, effProvider, out double lat) &&
+            double.TryParse(lonSpan, NumberStyles.Float, effProvider, out double lon))
         {
             var createResult = Create(lat, lon);
             if (createResult.IsSuccess)
             {
                 result = createResult.Value;
                 return true;
+            }
+        }
+
+        if (provider is not null && provider != CultureInfo.InvariantCulture)
+        {
+            if (double.TryParse(latSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double invLat) &&
+                double.TryParse(lonSpan, NumberStyles.Float, CultureInfo.InvariantCulture, out double invLon))
+            {
+                var createResult = Create(invLat, invLon);
+                if (createResult.IsSuccess)
+                {
+                    result = createResult.Value;
+                    return true;
+                }
             }
         }
 

@@ -67,6 +67,21 @@ public sealed class DocumentReferenceTests
         doc1.Equals(docDiff).Should().BeFalse();
         doc1.GetHashCode().Should().Be(doc2.GetHashCode());
     }
+
+    [Theory]
+    [InlineData((byte)1)]
+    [InlineData((byte)2)]
+    [InlineData((byte)3)]
+    public void IsInitialized_TrueForAllValidReferenceCodes(byte code)
+    {
+        var targetType = DteTypeCode.ElectronicInvoice;
+        var folio = FiscalFolio.Create(500).Value;
+        var date = new DateOnly(2026, 8, 1);
+        var doc = DocumentReference.Create(targetType, folio, date, code, "Reason").Value;
+
+        doc.IsInitialized.Should().BeTrue();
+        default(DocumentReference).IsInitialized.Should().BeFalse();
+    }
 }
 
 

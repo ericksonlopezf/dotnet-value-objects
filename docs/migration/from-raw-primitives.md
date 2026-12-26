@@ -32,10 +32,9 @@ var emailResult = Email.Create(request.Email);
 var moneyResult = Money.Create(request.Amount, request.Currency);
 var rncResult = Rnc.Create(request.TaxId);
 
-if (Result.Combine(emailResult, moneyResult, rncResult) is { IsFailure: true } error)
-{
-    return TypedResults.BadRequest(error.Error);
-}
+if (emailResult.IsFailure) return TypedResults.BadRequest(emailResult.Error);
+if (moneyResult.IsFailure) return TypedResults.BadRequest(moneyResult.Error);
+if (rncResult.IsFailure) return TypedResults.BadRequest(rncResult.Error);
 
 // Inner domain service executes with guaranteed valid models
 await invoiceService.IssueInvoice(emailResult.Value, moneyResult.Value, rncResult.Value);

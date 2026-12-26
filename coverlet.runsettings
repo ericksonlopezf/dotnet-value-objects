@@ -4,6 +4,7 @@
     <DataCollectors>
       <DataCollector friendlyName="XPlat code coverage">
         <Configuration>
+          <Format>cobertura,opencover</Format>
           <Exclude>[*Tests*]*</Exclude>
         </Configuration>
       </DataCollector>

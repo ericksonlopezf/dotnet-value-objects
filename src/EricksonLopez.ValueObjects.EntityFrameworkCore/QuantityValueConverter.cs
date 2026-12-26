@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
-namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
-
-using System;
-using EricksonLopez.ValueObjects;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
 
 /// <summary>
 /// Provides an Entity Framework Core <see cref="ValueConverter{TModel, TProvider}"/> for <see cref="Quantity"/>.
@@ -15,9 +13,8 @@ public sealed class QuantityValueConverter : ValueConverter<Quantity, int>
     /// </summary>
     public QuantityValueConverter()
         : base(
-            qty => qty.Value,
-            value => Quantity.Create(value).Value)
+            qty => CoreValueObjectFactories.EnsureInitialized(qty, qty.IsInitialized, qty.Value),
+            value => CoreValueObjectFactories.Hydrate(value, Quantity.Create))
     {
     }
 }
-

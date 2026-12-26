@@ -5,11 +5,11 @@ namespace EricksonLopez.ValueObjects;
 
 /// <summary>
 /// Represents the legal or commercial name of a company, organization, or institution.
-///
-/// <para><b>Rules:</b> Required, 2–180 chars, business name characters
-/// (letters, digits, spaces, <c>&amp; . , ' ( ) / # @ + -</c>), whitespace collapsed.</para>
-/// <para><b>Used by:</b> ERP, E-Invoicing, CRM, SaaS, Payroll, Property Management, Financial, Donations</para>
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 2–180 characters, business name characters
+/// (letters, digits, spaces, <c>&amp; . , ' ( ) / # @ + -</c>), with whitespace collapsed.</para>
+/// </remarks>
 public sealed record CompanyName : StringValueObject<CompanyName>
 {
     private CompanyName(string value) : base(value) { }

@@ -1,14 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>EricksonLopez.ValueObjects.EntityFrameworkCore</AssemblyName>
     <RootNamespace>EricksonLopez.ValueObjects.EntityFrameworkCore</RootNamespace>
     
     <Title>EricksonLopez.ValueObjects.EntityFrameworkCore</Title>
     <Description>Entity Framework Core integration for EricksonLopez.ValueObjects. Provides NativeAOT-ready ValueConverters, value comparers, and model configuration conventions for domain Value Objects.</Description>
-    <PackageTags>$(CommonPackageTags);efcore;entity-framework-core;orm;value-converter;value-comparer;persistence;native-aot</PackageTags>
+    <PackageTags>$(CommonPackageTags);value-objects;efcore;orm;value-converter;value-comparer;persistence</PackageTags>
+    <!-- EX-AOT-PARTIAL: Pre-bound ValueConverters and ValueObjectValueComparer<T> are AOT-safe; full EF Core NativeAOT requires compiled models upstream. -->
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,6 +22,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="EricksonLopez.ValueObjects.EntityFrameworkCore.Tests" />
+    <InternalsVisibleTo Include="EricksonLopez.ValueObjects.EntityFrameworkCore.IntegrationTests" />
   </ItemGroup>
 </Project>

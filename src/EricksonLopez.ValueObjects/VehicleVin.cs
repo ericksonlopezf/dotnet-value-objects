@@ -8,13 +8,19 @@ namespace EricksonLopez.ValueObjects;
 
 /// <summary>
 /// Represents a Vehicle Identification Number (VIN) compliant with ISO 3779 and ISO 3780 standards.
-/// Exactly 17 alphanumeric characters (excluding letters I, O, Q) with Modulo 11 check-digit verification at position 9.
 /// </summary>
+/// <remarks>
+/// Consists of exactly 17 alphanumeric characters (excluding letters I, O, and Q) with Modulo 11 check-digit verification at position 9.
+/// </remarks>
 public sealed record VehicleVin : StringValueObject<VehicleVin>
 {
-    private static readonly int[] PositionWeights = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
+    private const int MaxRawInputLength = 64;
 
-    private static readonly FrozenDictionary<char, int> ModelYearCodes = new Dictionary<char, int>
+    private static ReadOnlySpan<int> PositionWeights => [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
+
+    private static readonly FrozenDictionary<char, int> ModelYearCodes = CreateModelYearCodes().ToFrozenDictionary();
+
+    private static Dictionary<char, int> CreateModelYearCodes() => new()
     {
         ['A'] = 2010,
         ['B'] = 2011,
@@ -46,30 +52,30 @@ public sealed record VehicleVin : StringValueObject<VehicleVin>
         ['7'] = 2007,
         ['8'] = 2008,
         ['9'] = 2009
-    }.ToFrozenDictionary();
+    };
 
     private VehicleVin(string value) : base(value) { }
 
     /// <summary>Gets the World Manufacturer Identifier (WMI) occupying positions 1 to 3.</summary>
     public string Wmi => Value[..3];
 
-    /// <summary>Alias for <see cref="Wmi"/>.</summary>
+    /// <summary>Gets an alias for <see cref="Wmi"/>.</summary>
     public string WorldManufacturerIdentifier => Wmi;
 
     /// <summary>Gets the Vehicle Descriptor Section (VDS) occupying positions 4 to 9.</summary>
     public string Vds => Value[3..9];
 
-    /// <summary>Alias for <see cref="Vds"/>.</summary>
+    /// <summary>Gets an alias for <see cref="Vds"/>.</summary>
     public string VehicleDescriptorSection => Vds;
 
     /// <summary>Gets the Vehicle Identifier Section (VIS) occupying positions 10 to 17.</summary>
     public string Vis => Value[9..17];
 
-    /// <summary>Alias for <see cref="Vis"/>.</summary>
+    /// <summary>Gets an alias for <see cref="Vis"/>.</summary>
     public string VehicleIdentifierSection => Vis;
 
     /// <summary>Gets the decoded model year from position 10, or <c>0</c> if unrecognized.</summary>
-    public int ModelYear => ModelYearCodes.GetValueOrDefault(Value[9], 0);
+    public int ModelYear => ModelYearCodes.TryGetValue(Value[9], out int year) ? year : 0;
 
     /// <summary>Reconstitutes an instance from persistence storage without validation.</summary>
     internal static VehicleVin Reconstitute(string value) => new(value);
@@ -90,6 +96,12 @@ public sealed record VehicleVin : StringValueObject<VehicleVin>
                 "VehicleVin.Required", "Vehicle Identification Number (VIN) is required."));
         }
 
+        if (value!.Length > MaxRawInputLength)
+        {
+            return Result<VehicleVin>.Failure(Error.Validation(
+                "VehicleVin.InvalidLength", "VIN must be exactly 17 characters long."));
+        }
+
         string normalized = value.Trim().ToUpperInvariant();
         if (normalized.Length != 17)
         {
@@ -106,7 +118,7 @@ public sealed record VehicleVin : StringValueObject<VehicleVin>
                     "VehicleVin.ForbiddenCharacters", "VIN must not contain forbidden characters 'I', 'O', or 'Q'."));
             }
 
-            if (!char.IsLetterOrDigit(c))
+            if (!char.IsAsciiLetterOrDigit(c))
             {
                 return Result<VehicleVin>.Failure(Error.Validation(
                     "VehicleVin.InvalidFormat", "VIN must contain only uppercase alphanumeric characters."));

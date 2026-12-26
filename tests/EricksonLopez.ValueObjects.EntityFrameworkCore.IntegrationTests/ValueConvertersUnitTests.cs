@@ -210,10 +210,10 @@ public sealed class ValueConvertersUnitTests
     }
 
     [Fact]
-    public void SingleValueObjectValueConverter_ParameterlessConstructor_WhenPrivateCtorFallback_ConvertsSuccessfully()
+    public void SingleValueObjectValueConverter_ParameterlessConstructor_WhenPrivateCtorOnly_ThrowsInvalidOperationException()
     {
-        var converter = new SingleValueObjectValueConverter<PublicTestIntVoPrivateCtorOnly, int>();
-        ((PublicTestIntVoPrivateCtorOnly)converter.ConvertFromProvider(88)!).Value.Should().Be(88);
+        Action act = () => _ = new SingleValueObjectValueConverter<PublicTestIntVoPrivateCtorOnly, int>();
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -316,10 +316,10 @@ public sealed class ValueConvertersUnitTests
     }
 
     [Fact]
-    public void StringValueObjectValueConverter_ParameterlessConstructor_WhenPrivateCtorFallback_ConvertsSuccessfully()
+    public void StringValueObjectValueConverter_ParameterlessConstructor_WhenPrivateCtorOnly_ThrowsInvalidOperationException()
     {
-        var converter = new StringValueObjectValueConverter<PublicTestStrVoPrivateCtorOnly>();
-        ((PublicTestStrVoPrivateCtorOnly)converter.ConvertFromProvider("private-ctor")!).Value.Should().Be("private-ctor");
+        Action act = () => _ = new StringValueObjectValueConverter<PublicTestStrVoPrivateCtorOnly>();
+        act.Should().Throw<InvalidOperationException>().Which.Message.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -408,9 +408,9 @@ public sealed class ValueConvertersUnitTests
         rfcConverter.ConvertFromProvider("XAXX010101000").Should().Be(rfc);
 
         var curpConverter = new ValueConverter<Curp, string>(v => v.Value, p => Curp.Create(p).Value);
-        var curp = Curp.Create("AAAA000000HDFRRR00").Value;
-        curpConverter.ConvertToProvider(curp).Should().Be("AAAA000000HDFRRR00");
-        curpConverter.ConvertFromProvider("AAAA000000HDFRRR00").Should().Be(curp);
+        var curp = Curp.Create("GODE561231HDFRRN00").Value;
+        curpConverter.ConvertToProvider(curp).Should().Be("GODE561231HDFRRN00");
+        curpConverter.ConvertFromProvider("GODE561231HDFRRN00").Should().Be(curp);
 
         var cuitConverter = new ValueConverter<Cuit, string>(v => v.Value, p => Cuit.Create(p).Value);
         var cuit = Cuit.Create("20123456786").Value;
@@ -426,6 +426,40 @@ public sealed class ValueConvertersUnitTests
         var ruc = Ruc.Create("20100070970").Value;
         rucConverter.ConvertToProvider(ruc).Should().Be("20100070970");
         rucConverter.ConvertFromProvider("20100070970").Should().Be(ruc);
+    }
+
+    [Fact]
+    public void SingleValueObjectValueConverter_OptionalAndNonMatchingCreateOverloads_CoverAllBindingBranches()
+    {
+        var directConv = new SingleValueObjectValueConverter<DirectReturnOptionalVo, string>();
+        var hydrated = (DirectReturnOptionalVo)directConv.ConvertFromProvider("hello")!;
+        hydrated.Value.Should().Be("hello");
+
+        Action reqSecond = () => _ = new SingleValueObjectValueConverter<RequiredSecondParamVo, string>();
+        reqSecond.Should().Throw<InvalidOperationException>().Which.Message.Should().NotBeNullOrWhiteSpace();
+
+        var badRetConv = new SingleValueObjectValueConverter<WrongReturnOptionalVo, string>();
+        Action badHydrate = () => badRetConv.ConvertFromProvider("hello");
+        badHydrate.Should().Throw<InvalidOperationException>().Which.Message.Should().NotBeNullOrWhiteSpace();
+    }
+
+    private sealed record DirectReturnOptionalVo : SingleValueObject<DirectReturnOptionalVo, string>
+    {
+        private DirectReturnOptionalVo(string value) : base(value) { }
+        public static DirectReturnOptionalVo Create(string value, int? optionalTag = null) => new(value + (optionalTag?.ToString() ?? string.Empty));
+    }
+
+    private sealed record RequiredSecondParamVo : SingleValueObject<RequiredSecondParamVo, string>
+    {
+        private RequiredSecondParamVo(string value) : base(value) { }
+        public static EricksonLopez.Result.Result<RequiredSecondParamVo> Create(string value, int requiredExtra) =>
+            EricksonLopez.Result.Result<RequiredSecondParamVo>.Success(new RequiredSecondParamVo(value + requiredExtra));
+    }
+
+    private sealed record WrongReturnOptionalVo : SingleValueObject<WrongReturnOptionalVo, string>
+    {
+        private WrongReturnOptionalVo(string value) : base(value) { }
+        public static int Create(string value, bool opt = true) => opt ? value.Length : 0;
     }
 }
 

@@ -59,12 +59,9 @@ public sealed class DiscountRateTests
         d1.IsZero.Should().BeFalse();
         DiscountRate.None.IsZero.Should().BeTrue();
         d1.AsFraction.Should().Be(0.1m);
-        default(DiscountRate).ToString().Should().Be("0%");
+        default(DiscountRate).ToString().Should().Be(string.Empty);
 
-        Action dNull = () => ((IComparable)d1).CompareTo(null);
-        dNull.Should().Throw<ArgumentException>()
-            .WithMessage("Object is not a DiscountRate*")
-            .WithParameterName("obj");
+        ((IComparable)d1).CompareTo(null).Should().BePositive();
 
         var failRate = DiscountRate.Create(-5m);
         failRate.IsFailure.Should().BeTrue();

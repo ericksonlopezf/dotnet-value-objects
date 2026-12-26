@@ -1,22 +1,19 @@
 // Copyright © Erickson Lopez. MIT License.
+using System.Diagnostics;
 using EricksonLopez.Result;
 
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a generic national identity document number for any country.
-/// Case is normalized to uppercase; format varies by country.
-///
-/// <para>For Dominican Cedula (11 digits) or RNC (9 digits), use <c>Rnc</c>
-/// from <c>EricksonLopez.ValueObjects.Fiscal.DominicanRepublic</c>.</para>
-///
-/// <para><b>Rules:</b> Required, 1–30 chars, alphanumeric with hyphens, uppercase.</para>
-/// <para><b>Used by:</b> ERP, Payroll, CRM, HR, Property Management, KYC</para>
-/// <para><b>PII Protection:</b> <c>ToString()</c> returns the mask string configured in
-/// <see cref="SensitiveDataAttribute"/> to prevent leakage in logs and traces.
-/// Access the raw value explicitly via the <c>Value</c> property.</para>
+/// Represents a generic national identity document number for any country, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// <para>For country-specific tax or civil IDs with checksum validation, use the dedicated fiscal satellites.</para>
+/// <para>Rules: required, 4-40 characters, uppercase alphanumeric characters, spaces, periods, underscores, slashes, or hyphens.</para>
+/// <para><c>ToString()</c> returns the mask configured in <see cref="SensitiveDataAttribute"/> to prevent PII leakage in logs and traces; access the raw value explicitly via <see cref="SingleValueObject{TSelf, TValue}.Value"/>.</para>
+/// </remarks>
 [SensitiveData(mask: "***")]
+[DebuggerDisplay("{ToString(),nq}")]
 public sealed record NationalId : StringValueObject<NationalId>
 {
     /// <inheritdoc/>

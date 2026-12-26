@@ -2,17 +2,20 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using EricksonLopez.Result;
-using EricksonLopez.ValueObjects.Attributes;
+using EricksonLopez.ValueObjects;
 
 namespace EricksonLopez.ValueObjects.Fiscal.DominicanRepublic;
 
 /// <summary>
-/// Value Object representing a Dominican Republic Province and Municipality code according to the official DGII catalog.
-/// Format: <c>PPMMM</c> where <c>PP</c> = Province (01-32), <c>MMM</c> = Municipality (001-999).
+/// Represents a Dominican Republic Province and Municipality code according to the official DGII catalog.
 /// </summary>
+/// <remarks>
+/// <para>Format: <c>PPMMM</c> where <c>PP</c> = Province (01-32) and <c>MMM</c> = Municipality (001-999).</para>
+/// </remarks>
 [RegulatoryRule("DO.DGII.CAT.002")]
-public sealed record ProvinceMunicipality : StringValueObject<ProvinceMunicipality>
+public sealed record ProvinceMunicipality : StringValueObject<ProvinceMunicipality>, IParsable<ProvinceMunicipality>, ISpanParsable<ProvinceMunicipality>
 {
     private static readonly FrozenDictionary<string, string> ProvinceNames = new Dictionary<string, string>(StringComparer.Ordinal)
     {
@@ -48,7 +51,7 @@ public sealed record ProvinceMunicipality : StringValueObject<ProvinceMunicipali
         ["30"] = "Hato Mayor",
         ["31"] = "San José de Ocoa",
         ["32"] = "Santo Domingo"
-    }.ToFrozenDictionary();
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private ProvinceMunicipality(string value) : base(value) { }
 
@@ -62,7 +65,7 @@ public sealed record ProvinceMunicipality : StringValueObject<ProvinceMunicipali
     public string MunicipalityCode => Value[2..];
 
     /// <summary>Gets the official DGII name of the province.</summary>
-    public string ProvinceName => ProvinceNames.GetValueOrDefault(ProvinceCode, "Desconocida");
+    public string ProvinceName => ProvinceNames.GetValueOrDefault(ProvinceCode, "Unknown");
 
     /// <summary>Reconstitutes an instance from persistence storage without validation.</summary>
     internal static ProvinceMunicipality Reconstitute(string value) => new(value);
@@ -83,7 +86,18 @@ public sealed record ProvinceMunicipality : StringValueObject<ProvinceMunicipali
                 "ProvinceMunicipality.Required", "Province/Municipality code is required."));
         }
 
-        string trimmed = value.Trim();
+        return CreateFromSpan(value.AsSpan());
+    }
+
+    private static Result<ProvinceMunicipality> CreateFromSpan(ReadOnlySpan<char> value)
+    {
+        ReadOnlySpan<char> trimmed = value.Trim();
+        if (trimmed.IsEmpty)
+        {
+            return Result<ProvinceMunicipality>.Failure(Error.Validation(
+                "ProvinceMunicipality.Required", "Province/Municipality code is required."));
+        }
+
         if (trimmed.Length != 5)
         {
             return Result<ProvinceMunicipality>.Failure(Error.Validation(
@@ -99,22 +113,32 @@ public sealed record ProvinceMunicipality : StringValueObject<ProvinceMunicipali
             }
         }
 
-        string provinceCode = trimmed[..2];
-        if (!ProvinceNames.ContainsKey(provinceCode))
+        ReadOnlySpan<char> provinceSpan = trimmed[..2];
+        if (!ProvinceNames.GetAlternateLookup<ReadOnlySpan<char>>().ContainsKey(provinceSpan))
         {
             return Result<ProvinceMunicipality>.Failure(Error.Validation(
-                "ProvinceMunicipality.InvalidProvince", $"Province code '{provinceCode}' is outside the valid DGII range (01-32)."));
+                "ProvinceMunicipality.InvalidProvince", $"Province code '{provinceSpan.ToString()}' is outside the valid DGII range (01-32)."));
         }
 
-        return Result<ProvinceMunicipality>.Success(new ProvinceMunicipality(trimmed));
+        ReadOnlySpan<char> municipalitySpan = trimmed[2..];
+        if (municipalitySpan is "000")
+        {
+            return Result<ProvinceMunicipality>.Failure(Error.Validation(
+                "ProvinceMunicipality.InvalidMunicipality", "Municipality code '000' is outside the valid DGII range (001-999)."));
+        }
+
+        return Result<ProvinceMunicipality>.Success(new ProvinceMunicipality(trimmed.ToString()));
     }
 
     /// <summary>
-    /// Tries to create an instance without throwing.
+    /// Attempts to create a <see cref="ProvinceMunicipality"/> instance without throwing exceptions.
     /// </summary>
-    public static bool TryCreate(string? value, out ProvinceMunicipality? result)
+    /// <param name="value">The raw input code string.</param>
+    /// <param name="result">When this method returns, contains the created instance if successful; otherwise, <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> if the instance was successfully created; otherwise, <see langword="false"/>.</returns>
+    public static bool TryCreate(string? value, [NotNullWhen(true)] out ProvinceMunicipality? result)
     {
-        var res = Create(value);
+        Result<ProvinceMunicipality> res = Create(value);
         if (res.IsSuccess)
         {
             result = res.Value;
@@ -127,4 +151,69 @@ public sealed record ProvinceMunicipality : StringValueObject<ProvinceMunicipali
 
     /// <summary>Gets the formatted display name: ProvinceName (Code).</summary>
     public string DisplayName => $"{ProvinceName} ({Value})";
+
+    /// <summary>
+    /// Parses a string into a validated <see cref="ProvinceMunicipality"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="ProvinceMunicipality"/> instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a valid 5-digit DGII province/municipality code.</exception>
+    public static ProvinceMunicipality Parse(string s, IFormatProvider? provider = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return Parse(s.AsSpan(), provider);
+    }
+
+    /// <summary>
+    /// Attempts to parse a string into a <see cref="ProvinceMunicipality"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="ProvinceMunicipality"/> if parsing succeeded; otherwise, <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, [NotNullWhen(true)] out ProvinceMunicipality? result)
+    {
+        if (s is null)
+        {
+            result = null;
+            return false;
+        }
+
+        return TryParse(s.AsSpan(), provider, out result);
+    }
+
+    /// <summary>
+    /// Parses a character span into a validated <see cref="ProvinceMunicipality"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="ProvinceMunicipality"/> instance.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a valid 5-digit DGII province/municipality code.</exception>
+    public static ProvinceMunicipality Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
+    {
+        Result<ProvinceMunicipality> res = CreateFromSpan(s);
+        return res.IsSuccess ? res.Value : throw new FormatException(res.Error.Description);
+    }
+
+    /// <summary>
+    /// Attempts to parse a character span into a <see cref="ProvinceMunicipality"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="ProvinceMunicipality"/> if parsing succeeded; otherwise, <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, [NotNullWhen(true)] out ProvinceMunicipality? result)
+    {
+        Result<ProvinceMunicipality> res = CreateFromSpan(s);
+        if (res.IsSuccess)
+        {
+            result = res.Value;
+            return true;
+        }
+
+        result = null;
+        return false;
+    }
 }

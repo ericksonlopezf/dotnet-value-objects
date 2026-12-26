@@ -107,6 +107,25 @@ public sealed class CpeTypeCodeTests
         CpeTypeCode.TryParse("99".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(CpeTypeCode));
     }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = CpeTypeCode.Create("01 - Invalid Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("CpeTypeCode.InvalidDescription");
+
+        var emptySep = CpeTypeCode.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(CpeTypeCode).ToString().Should().Be(string.Empty);
+        default(CpeTypeCode).IsInitialized.Should().BeFalse();
+        CpeTypeCode.Invoice.IsInitialized.Should().BeTrue();
+    }
 }
 
 

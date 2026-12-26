@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a commercial sales channel identifier (e.g., "WEB", "POS_STORE_01", "MOBILE_APP", "B2B_PORTAL").
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–40 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> POS, E-commerce, ERP, Omnichannel Sales, Analytics</para>
+/// Represents a commercial sales channel identifier (e.g., <c>WEB</c>, <c>POS_STORE_01</c>, <c>MOBILE_APP</c>, <c>B2B_PORTAL</c>), normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 1-40 characters, containing uppercase alphanumeric characters and standard separators (<c>. _ / -</c>).
+/// </remarks>
 public sealed record SalesChannelCode : StringValueObject<SalesChannelCode>
 {
     private SalesChannelCode(string value) : base(value) { }

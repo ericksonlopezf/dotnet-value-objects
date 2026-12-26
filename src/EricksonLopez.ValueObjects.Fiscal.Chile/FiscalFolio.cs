@@ -6,14 +6,17 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects.Fiscal.Chile;
 
 /// <summary>
-/// Represents a Chilean Fiscal Folio Number (Folio DTE)
-/// authorized by the SII via CAF (Código de Autorización de Folios).
-///
-/// <para><b>Rules:</b> Strictly positive integer between 1 and 2,147,483,647 (<see cref="int.MaxValue"/>).</para>
+/// Represents a Chilean Fiscal Folio Number (DTE Folio)
+/// authorized by the SII via CAF (Folio Authorization Code).
 /// </summary>
+/// <remarks>
+/// <para>Validation rule: strictly positive integer between 1 and 2,147,483,647 (<see cref="int.MaxValue"/>).</para>
+/// </remarks>
 [ValueObject]
-public readonly record struct FiscalFolio : ISpanParsable<FiscalFolio>, IComparable<FiscalFolio>
+public readonly record struct FiscalFolio : IValueObject<FiscalFolio>, ISpanParsable<FiscalFolio>, IComparable<FiscalFolio>, IComparable
 {
+    private const int MaxInputLength = 64;
+
     private readonly int _value;
 
     private FiscalFolio(int value) => _value = value;
@@ -22,6 +25,11 @@ public readonly record struct FiscalFolio : ISpanParsable<FiscalFolio>, ICompara
     /// Gets the integer folio value.
     /// </summary>
     public int Value => _value;
+
+    /// <summary>
+    /// Gets a value indicating whether this <see cref="FiscalFolio"/> instance was initialized through a factory rather than <c>default(FiscalFolio)</c>.
+    /// </summary>
+    public bool IsInitialized => _value > 0;
 
     /// <summary>
     /// Creates a validated <see cref="FiscalFolio"/> from an integer value.
@@ -46,8 +54,36 @@ public readonly record struct FiscalFolio : ISpanParsable<FiscalFolio>, ICompara
     /// <returns>A <see cref="Result{FiscalFolio}"/> containing the validated instance or a domain validation error.</returns>
     public static Result<FiscalFolio> Create(ReadOnlySpan<char> input)
     {
+        if (input.Length > MaxInputLength)
+        {
+            return Result<FiscalFolio>.Failure(Error.Validation(
+                "FiscalFolio.InvalidFormat", "The fiscal folio input exceeds the maximum allowed length."));
+        }
+
         ReadOnlySpan<char> trimmed = input.Trim();
-        if (!int.TryParse(trimmed, CultureInfo.InvariantCulture, out int value))
+        if (trimmed.IsEmpty)
+        {
+            return Result<FiscalFolio>.Failure(Error.Validation(
+                "FiscalFolio.InvalidFormat", "The fiscal folio must be a valid integer."));
+        }
+
+        int digitStart = trimmed[0] == '-' ? 1 : 0;
+        if (digitStart == trimmed.Length)
+        {
+            return Result<FiscalFolio>.Failure(Error.Validation(
+                "FiscalFolio.InvalidFormat", "The fiscal folio must be a valid integer."));
+        }
+
+        for (int i = digitStart; i < trimmed.Length; i++)
+        {
+            if (!char.IsAsciiDigit(trimmed[i]))
+            {
+                return Result<FiscalFolio>.Failure(Error.Validation(
+                    "FiscalFolio.InvalidFormat", "The fiscal folio must contain only ASCII numeric digits."));
+            }
+        }
+
+        if (!int.TryParse(trimmed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value))
         {
             return Result<FiscalFolio>.Failure(Error.Validation(
                 "FiscalFolio.InvalidFormat", "The fiscal folio must be a valid integer."));
@@ -62,13 +98,46 @@ public readonly record struct FiscalFolio : ISpanParsable<FiscalFolio>, ICompara
     /// <param name="input">A string containing the numeric folio value.</param>
     /// <returns>A <see cref="Result{FiscalFolio}"/> containing the validated instance or a domain validation error.</returns>
     public static Result<FiscalFolio> Create(string? input) =>
-        Create(input.AsSpan());
+        input is null
+            ? Result<FiscalFolio>.Failure(Error.Validation("FiscalFolio.InvalidFormat", "The fiscal folio must be a valid integer."))
+            : Create(input.AsSpan());
 
     /// <inheritdoc/>
-    public override string ToString() => _value.ToString(CultureInfo.InvariantCulture);
+    public override string ToString() => IsInitialized ? _value.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
     /// <inheritdoc/>
-    public int CompareTo(FiscalFolio other) => _value.CompareTo(other._value);
+    public int CompareTo(FiscalFolio other)
+    {
+        if (!IsInitialized)
+        {
+            return other.IsInitialized ? -1 : 0;
+        }
+
+        if (!other.IsInitialized)
+        {
+            return 1;
+        }
+
+        return _value.CompareTo(other._value);
+    }
+
+    /// <summary>
+    /// Compares this instance with a specified object and returns an indication of their relative sort order.
+    /// </summary>
+    /// <param name="obj">An object to compare, or <see langword="null"/>.</param>
+    /// <returns>A signed integer indicating the relative order of this instance and <paramref name="obj"/>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not a <see cref="FiscalFolio"/>.</exception>
+    public int CompareTo(object? obj)
+    {
+        if (obj is null)
+        {
+            return 1;
+        }
+
+        return obj is FiscalFolio other
+            ? CompareTo(other)
+            : throw new ArgumentException($"Object must be of type {nameof(FiscalFolio)}.", nameof(obj));
+    }
 
     /// <summary>
     /// Determines whether the left <see cref="FiscalFolio"/> is less than the right <see cref="FiscalFolio"/>.
@@ -102,15 +171,41 @@ public readonly record struct FiscalFolio : ISpanParsable<FiscalFolio>, ICompara
     /// <returns><see langword="true"/> if <paramref name="left"/> is greater than or equal to <paramref name="right"/>; otherwise, <see langword="false"/>.</returns>
     public static bool operator >=(FiscalFolio left, FiscalFolio right) => left.CompareTo(right) >= 0;
 
-    /// <inheritdoc/>
-    public static FiscalFolio Parse(string s, IFormatProvider? provider = null) =>
-        TryParse(s.AsSpan(), provider, out var res) ? res : throw new FormatException($"Invalid FiscalFolio: '{s}'.");
+    /// <summary>
+    /// Parses a string into a validated <see cref="FiscalFolio"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="FiscalFolio"/> instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a strictly positive integer within <see cref="int"/> range.</exception>
+    public static FiscalFolio Parse(string s, IFormatProvider? provider = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return TryParse(s.AsSpan(), provider, out var res)
+            ? res
+            : throw new FormatException(s.Length <= 32 ? $"Invalid FiscalFolio: '{s}'." : "Invalid FiscalFolio.");
+    }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Parses a character span into a validated <see cref="FiscalFolio"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <returns>A validated <see cref="FiscalFolio"/> instance.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a strictly positive integer within <see cref="int"/> range.</exception>
     public static FiscalFolio Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null) =>
-        TryParse(s, provider, out var res) ? res : throw new FormatException($"Invalid FiscalFolio: '{s.ToString()}'.");
+        TryParse(s, provider, out var res)
+            ? res
+            : throw new FormatException(s.Length <= 32 ? $"Invalid FiscalFolio: '{s.ToString()}'." : "Invalid FiscalFolio.");
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Attempts to parse a character span into a <see cref="FiscalFolio"/> instance.
+    /// </summary>
+    /// <param name="s">The character span to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="FiscalFolio"/> if parsing succeeded; otherwise, <c>default</c>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out FiscalFolio result)
     {
         var res = Create(s);
@@ -118,11 +213,21 @@ public readonly record struct FiscalFolio : ISpanParsable<FiscalFolio>, ICompara
         return res.IsSuccess;
     }
 
-    /// <inheritdoc/>
-    public static bool TryParse(string? s, IFormatProvider? provider, out FiscalFolio result) =>
-        TryParse(s.AsSpan(), provider, out result);
+    /// <summary>
+    /// Attempts to parse a string into a <see cref="FiscalFolio"/> instance.
+    /// </summary>
+    /// <param name="s">The string representation to parse.</param>
+    /// <param name="provider">An optional format provider (unused).</param>
+    /// <param name="result">When this method returns, contains the parsed <see cref="FiscalFolio"/> if parsing succeeded; otherwise, <c>default</c>.</param>
+    /// <returns><see langword="true"/> if <paramref name="s"/> was parsed successfully; otherwise, <see langword="false"/>.</returns>
+    public static bool TryParse(string? s, IFormatProvider? provider, out FiscalFolio result)
+    {
+        if (s is null)
+        {
+            result = default;
+            return false;
+        }
+
+        return TryParse(s.AsSpan(), provider, out result);
+    }
 }
-
-
-
-

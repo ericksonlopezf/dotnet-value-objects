@@ -54,6 +54,8 @@ public sealed class RucTests
     [InlineData("20456 89014")]
     [InlineData("20456-89014")]
     [InlineData("ABCDEFGHIJK")]
+    [InlineData("10١٢٣٤٥٦٧٨٩")]
+    [InlineData("10１２٣٤٥٦７٨٩")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = Ruc.Create(input);
@@ -133,10 +135,10 @@ public sealed class RucTests
         tryRes2.Value.Should().Be(validStr);
 
         Action invalidParseStr = () => Ruc.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid RUC: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid RUC value.");
 
         Action invalidParseSpan = () => Ruc.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid RUC: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid RUC value.");
 
         Ruc.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Ruc));

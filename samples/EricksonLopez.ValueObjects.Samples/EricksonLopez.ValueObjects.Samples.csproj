@@ -1,10 +1,19 @@
+<!-- Copyright © Erickson Lopez. MIT License. -->
 <Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EricksonLopez.ValueObjects.Samples</RootNamespace>
+    <AssemblyName>EricksonLopez.ValueObjects.Samples</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsAotCompatible>false</IsAotCompatible>
     <IsTrimmable>false</IsTrimmable>
+    <SignAssembly>false</SignAssembly>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CA1707;IDE1006;CA1848;CA2007;CA1861;CA1859;CA1852;CA1031;CA1303;CA1812;CA1305</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -20,14 +29,25 @@
     <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.Fiscal.Mexico\EricksonLopez.ValueObjects.Fiscal.Mexico.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.Fiscal.Peru\EricksonLopez.ValueObjects.Fiscal.Peru.csproj" />
 
-    <!-- Persistence & Serialization Bridges -->
+    <!-- Persistence, Serialization & Testing Bridges -->
     <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.Dapper\EricksonLopez.ValueObjects.Dapper.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.EntityFrameworkCore\EricksonLopez.ValueObjects.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.Serialization.Json\EricksonLopez.ValueObjects.Serialization.Json.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.Testing\EricksonLopez.ValueObjects.Testing.csproj" />
+
+    <!-- Roslyn Diagnostic Analyzers & Incremental Source Generators -->
+    <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.Analyzers\EricksonLopez.ValueObjects.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\EricksonLopez.ValueObjects.Generators\EricksonLopez.ValueObjects.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Dapper" />
+    <PackageReference Include="FsCheck" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
+
 </Project>

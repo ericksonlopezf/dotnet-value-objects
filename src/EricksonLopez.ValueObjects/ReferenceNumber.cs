@@ -5,28 +5,13 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents an internal reference number used to <b>correlate</b> related documents
-/// or operations within the organization. Unlike <see cref="DocumentNumber"/> which is a document's
-/// own identity, a ReferenceNumber points to another entity or process.
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–80 chars, uppercase alphanumeric with
-/// <c>. _ / -</c> separators.</para>
-/// <para><b>Used by:</b> ERP, POS, E-Invoicing, Inventory, Manufacturing, CRM, Financial</para>
-///
-/// <para><b>Examples:</b></para>
-/// <list type="bullet">
-///   <item>A payment's <c>ReferenceNumber</c> = the invoice <see cref="DocumentNumber"/> it pays.</item>
-///   <item>A bank transfer reference (e.g., <c>REF-987654</c>).</item>
-///   <item>A check number (e.g., <c>CHK-001234</c>).</item>
-///   <item>An ACH authorization code used to correlate a batch of payments.</item>
-/// </list>
-///
-/// <para><b>Key distinction:</b>
-/// <see cref="DocumentNumber"/> = "I am document X."
-/// <c>ReferenceNumber</c> = "I reference document/operation X."
-/// <see cref="ExternalReference"/> = "A third party calls me X."</para>
+/// Represents an internal reference number used to correlate related documents
+/// or operations within an organization, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// <para>Unlike <see cref="DocumentNumber"/> which is a document's own identity, a <see cref="ReferenceNumber"/> points to another entity or process (while <see cref="ExternalReference"/> tracks third-party identifiers).</para>
+/// <para>Rules: required, 1-80 characters, uppercase alphanumeric with <c>. _ / -</c> separators (for example, an invoice number being paid, a bank transfer reference like <c>REF-987654</c>, a check number like <c>CHK-001234</c>, or an ACH authorization code).</para>
+/// </remarks>
 public sealed record ReferenceNumber : StringValueObject<ReferenceNumber>
 {
     private ReferenceNumber(string value) : base(value) { }

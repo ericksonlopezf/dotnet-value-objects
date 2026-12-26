@@ -3,10 +3,11 @@ const fs = require('fs');
 const path = require('path');
 
 const MAX_REPORT_AGE_DAYS = 7;
+const EXPECTED_PACKAGE_COUNT = 14;
 
 /**
  * Loads threshold configuration from stryker-config.json (Single Source of Truth).
- * @param {string} rootDir 
+ * @param {string} rootDir
  * @returns {{ high: number, low: number, break: number }}
  */
 function loadThresholds(rootDir = process.cwd()) {
@@ -29,7 +30,7 @@ function loadThresholds(rootDir = process.cwd()) {
 
 /**
  * Parses mutation score from status description string.
- * @param {string} description 
+ * @param {string} description
  * @returns {number|null}
  */
 function parseScoreFromDescription(description) {
@@ -39,9 +40,24 @@ function parseScoreFromDescription(description) {
 }
 
 /**
+ * Parses package matrix completeness from status description when present (e.g. "(14/14 packages >= 95%)").
+ * @param {string} description
+ * @returns {{ passedPackages: number, totalPackages: number } | null}
+ */
+function parsePackageCountFromDescription(description) {
+  if (!description) return null;
+  const match = /\((\d+)\s*\/\s*(\d+)\s+packages\b/i.exec(description);
+  if (!match) return null;
+  return {
+    passedPackages: Number.parseInt(match[1], 10),
+    totalPackages: Number.parseInt(match[2], 10),
+  };
+}
+
+/**
  * Evaluates a mutation score against thresholds.
- * @param {number} score 
- * @param {{ high: number, low: number, break: number }} thresholds 
+ * @param {number} score
+ * @param {{ high: number, low: number, break: number }} thresholds
  * @returns {{ status: string, passedBreak: boolean }}
  */
 function evaluateScore(score, thresholds) {
@@ -60,13 +76,9 @@ function evaluateScore(score, thresholds) {
 /**
  * Main verification function invoked from GitHub Actions.
  * Evaluates whether a fresh, valid Stryker mutation test result exists on 'main'.
- * Evaluates the 4 Invariant Conditions and outputs needs_stryker='true' if execution is required:
- *   Condition 1: No prior Stryker run found on 'main'
- *   Condition 2: Stryker report on 'main' is expired (> 7 days TTL)
- *   Condition 3: Production code drift detected in 'src/'
- *   Condition 4: Previous run had failed threshold (< break threshold)
+ * Fails closed (needs_stryker='true') whenever commit drift comparison fails or latest run failed.
  *
- * @param {{ github: any, context: any, core: any }} params 
+ * @param {{ github: any, context: any, core: any }} params
  */
 async function verifyMutationGate({ github, context, core }) {
   const owner = context.repo.owner;
@@ -79,8 +91,9 @@ async function verifyMutationGate({ github, context, core }) {
   console.log(`============================================================`);
   console.log(`Repository      : ${owner}/${repo}`);
   console.log(`Target Commit   : ${targetSha}`);
-  console.log(`Target Branch   : main (Strict Verification)`);
+  console.log(`Target Branch   : main (Strict Fail-Closed Verification)`);
   console.log(`Max Report Age  : ${MAX_REPORT_AGE_DAYS} days`);
+  console.log(`Expected Matrix : ${EXPECTED_PACKAGE_COUNT} packages`);
   console.log(`Thresholds      : High: ≥${thresholds.high}%, Low: ≥${thresholds.low}%, Break: ≥${thresholds.break}%`);
   console.log(`============================================================\n`);
 
@@ -104,12 +117,11 @@ async function verifyMutationGate({ github, context, core }) {
   let evaluatedCommit = null;
   let executionDate = null;
   let mutationScore = null;
+  let packageCoverage = null;
   let statusState = null;
   let statusDescription = null;
   let runUrl = null;
-  let evaluationSource = null;
 
-  // 1. Inspect recent commits on 'main' (up to 20 commits) for Stryker commit status
   console.log(`[INFO] Searching recent commits on 'main' for Stryker mutation status...`);
   try {
     const commitsResp = await github.rest.repos.listCommits({
@@ -138,7 +150,7 @@ async function verifyMutationGate({ github, context, core }) {
         executionDate = sStatus.updated_at || sStatus.created_at || commitObj.commit?.committer?.date;
         runUrl = sStatus.target_url;
         mutationScore = parseScoreFromDescription(statusDescription);
-        evaluationSource = `commit_status (${cSha.substring(0, 7)})`;
+        packageCoverage = parsePackageCountFromDescription(statusDescription);
         break;
       }
     }
@@ -146,9 +158,9 @@ async function verifyMutationGate({ github, context, core }) {
     console.log(`[INFO] Could not search commit history on main: ${err.message}`);
   }
 
-  // 2. If not found via commit status, query completed workflow runs of mutation-testing.yml strictly on main
+  // Fallback: inspect ONLY the most recent completed workflow run (runs[0]) — never skip a broken latest run!
   if (!evaluatedCommit) {
-    console.log(`[INFO] Searching completed workflow runs for 'mutation-testing.yml' strictly on 'main'...`);
+    console.log(`[INFO] Searching latest completed workflow run for 'mutation-testing.yml' strictly on 'main'...`);
     try {
       const runsResp = await github.rest.actions.listWorkflowRuns({
         owner,
@@ -156,32 +168,24 @@ async function verifyMutationGate({ github, context, core }) {
         workflow_id: 'mutation-testing.yml',
         branch: 'main',
         status: 'completed',
-        per_page: 10,
+        per_page: 5,
       });
 
       const runs = runsResp.data.workflow_runs || [];
-      const successfulRun = runs.find(r => r.conclusion === 'success');
-      const selectedRun = successfulRun || runs[0];
+      const latestRun = runs[0];
 
-      if (selectedRun) {
-        evaluatedCommit = selectedRun.head_sha;
-        statusState = selectedRun.conclusion === 'success' ? 'success' : 'failure';
-        executionDate = selectedRun.updated_at || selectedRun.created_at;
-        runUrl = selectedRun.html_url;
-        evaluationSource = `workflow_run (${selectedRun.id} on main)`;
-
-        if (selectedRun.conclusion === 'success') {
-          mutationScore = 100.0;
-        } else {
-          mutationScore = 0.0;
-        }
+      if (latestRun) {
+        evaluatedCommit = latestRun.head_sha;
+        statusState = latestRun.conclusion === 'success' ? 'success' : 'failure';
+        executionDate = latestRun.updated_at || latestRun.created_at;
+        runUrl = latestRun.html_url;
+        mutationScore = latestRun.conclusion === 'success' ? thresholds.break : 0.0;
       }
     } catch (err) {
       console.log(`[INFO] Could not fetch workflow runs on main: ${err.message}`);
     }
   }
 
-  // ─── Evaluation of the 4 Invariant Conditions ─────────────────────────────
   let needsStryker = false;
   let triggerReason = '';
   let reportAgeDays = null;
@@ -197,7 +201,10 @@ async function verifyMutationGate({ github, context, core }) {
   // Condition 2: Freshness Check - Max Report Age (7 Days TTL)
   if (!needsStryker && executionDate) {
     const execTimestamp = new Date(executionDate).getTime();
-    if (!isNaN(execTimestamp)) {
+    if (Number.isNaN(execTimestamp)) {
+      needsStryker = true;
+      triggerReason = "Condition 2 (Invalid Timestamp): Could not verify Stryker report age";
+    } else {
       reportAgeDays = (Date.now() - execTimestamp) / (1000 * 60 * 60 * 24);
       if (reportAgeDays > MAX_REPORT_AGE_DAYS) {
         needsStryker = true;
@@ -207,46 +214,65 @@ async function verifyMutationGate({ github, context, core }) {
     }
   }
 
-  // Condition 3: Production Code Drift (Diff in src/)
-  if (!needsStryker && evaluatedCommit !== targetSha && github.rest.repos.compareCommits) {
-    try {
-      console.log(`[INFO] Checking code drift between evaluated commit (${evaluatedCommit.substring(0, 7)}) and target commit (${targetSha.substring(0, 7)})...`);
-      const compareResp = await github.rest.repos.compareCommits({
-        owner,
-        repo,
-        base: evaluatedCommit,
-        head: targetSha,
-      });
+  // Condition 3: Production Code Drift (Fail-Closed on missing or throwing compareCommits)
+  if (!needsStryker && evaluatedCommit !== targetSha) {
+    if (!github.rest?.repos?.compareCommits) {
+      needsStryker = true;
+      triggerReason = `Condition 3 (Drift Unverifiable): compareCommits client unavailable between ${evaluatedCommit.substring(0, 7)} and ${targetSha.substring(0, 7)}`;
+      console.log(`[WARN] 🔄 ${triggerReason}. Failing closed -> Stryker execution required.`);
+    } else {
+      try {
+        console.log(`[INFO] Checking code drift between evaluated commit (${evaluatedCommit.substring(0, 7)}) and target commit (${targetSha.substring(0, 7)})...`);
+        const compareResp = await github.rest.repos.compareCommits({
+          owner,
+          repo,
+          base: evaluatedCommit,
+          head: targetSha,
+        });
 
-      const files = compareResp.data.files || [];
-      changedSrcFiles = files
-        .map(f => f.filename)
-        .filter(name => name.startsWith('src/'));
+        const files = compareResp.data.files || [];
+        changedSrcFiles = files
+          .map(f => f.filename)
+          .filter(name =>
+            name.startsWith('src/') ||
+            name.startsWith('tests/') ||
+            name.startsWith('Directory.') ||
+            name.endsWith('.slnx') ||
+            name.endsWith('.sln') ||
+            name.startsWith('stryker')
+          );
 
-      if (changedSrcFiles.length > 0) {
+        if (changedSrcFiles.length > 0 || compareResp.data.status === 'diverged' && files.length === 0) {
+          needsStryker = true;
+          triggerReason = `Condition 3 (Code Drift): ${changedSrcFiles.length} file(s) modified in 'src/', 'tests/', or build configuration since commit ${evaluatedCommit.substring(0, 7)}`;
+          console.log(`[INFO] 🔄 ${triggerReason}. Fresh Stryker execution required.`);
+        }
+      } catch (err) {
         needsStryker = true;
-        triggerReason = `Condition 3 (Code Drift): ${changedSrcFiles.length} file(s) modified in 'src/' since commit ${evaluatedCommit.substring(0, 7)}`;
-        console.log(`[INFO] 🔄 ${triggerReason}. Fresh Stryker execution required.`);
+        triggerReason = `Condition 3 (Drift Check Error — Fail Closed): Could not compare commits (${err.message})`;
+        console.warn(`[WARN] 🔄 ${triggerReason}`);
       }
-    } catch (err) {
-      console.warn(`[WARN] Could not compare commits for code drift analysis: ${err.message}`);
     }
   }
 
-  // Condition 4: Previous run had failed threshold or non-success state
+  // Condition 4: Previous run had failed threshold, incomplete package matrix, or non-success state
   if (!needsStryker) {
-    const scoreValue = mutationScore !== null ? mutationScore : (statusState === 'success' ? 100.0 : 0.0);
+    const scoreValue = mutationScore !== null ? mutationScore : (statusState === 'success' ? thresholds.break : 0.0);
     const evaluation = evaluateScore(scoreValue, thresholds);
-    if (!evaluation.passedBreak || statusState !== 'success') {
+    const incompleteMatrix = packageCoverage !== null &&
+      (packageCoverage.totalPackages < EXPECTED_PACKAGE_COUNT || packageCoverage.passedPackages < packageCoverage.totalPackages);
+
+    if (!evaluation.passedBreak || statusState !== 'success' || incompleteMatrix) {
       needsStryker = true;
-      triggerReason = `Condition 4 (Gate Failure): Previous Stryker report on 'main' achieved ${scoreValue}% (< break threshold ${thresholds.break}%) or state was '${statusState}'`;
+      triggerReason = incompleteMatrix
+        ? `Condition 4 (Incomplete Matrix): Previous Stryker status covered ${packageCoverage.passedPackages}/${packageCoverage.totalPackages} packages (expected ${EXPECTED_PACKAGE_COUNT}/${EXPECTED_PACKAGE_COUNT})`
+        : `Condition 4 (Gate Failure): Previous Stryker report on 'main' achieved ${scoreValue}% (< break threshold ${thresholds.break}%) or state was '${statusState}'`;
       console.log(`[INFO] 🔄 ${triggerReason}. Re-running Stryker mutation testing.`);
     }
   }
 
   const canProceedWithoutRunning = !needsStryker;
 
-  // Set GitHub Action outputs for workflow orchestration
   if (core && typeof core.setOutput === 'function') {
     core.setOutput('needs_stryker', String(needsStryker));
     core.setOutput('can_proceed', String(canProceedWithoutRunning));
@@ -255,7 +281,6 @@ async function verifyMutationGate({ github, context, core }) {
     core.setOutput('mutation_score', String(mutationScore || 0));
   }
 
-  // ─── Write Step Summary ──────────────────────────────────────────────────
   if (core && core.summary) {
     let summary = '';
     if (needsStryker) {
@@ -267,13 +292,10 @@ async function verifyMutationGate({ github, context, core }) {
 | **Target Commit** | \`${targetSha.substring(0, 7)}\` |
 | **Last Evaluated Commit (main)** | \`${evaluatedCommit ? evaluatedCommit.substring(0, 7) : 'None'}\` |
 | **Trigger Reason** | 🔄 **${triggerReason}** |
-| **Action** | 🚀 **Executing Stryker Mutation Suite as prerequisite for release** |
-
-> [!NOTE]
-> Mutation testing is running conditionally. If all packages achieve $\\ge ${thresholds.break}\\%$, publication will proceed automatically.
+| **Action** | 🚀 **Executing Stryker Mutation Suite (${EXPECTED_PACKAGE_COUNT} packages) as prerequisite for release** |
 `;
     } else {
-      const scoreValue = mutationScore !== null ? mutationScore : 100.0;
+      const scoreValue = mutationScore !== null ? mutationScore : thresholds.break;
       const evaluation = evaluateScore(scoreValue, thresholds);
       summary = `
 ## 🛡️ Stryker Mutation Quality Gate (Release Validation)
@@ -287,10 +309,6 @@ async function verifyMutationGate({ github, context, core }) {
 | **Mutation Score** | **${scoreValue}%** (${evaluation.status}) |
 | **Break Threshold** | $\\ge ${thresholds.break}\\%$ |
 | **Gate Status** | ✅ **PASSED (Reusing valid Stryker evidence on main)** |
-| **Release Permitted** | ✅ **YES** |
-
-> [!TIP]
-> Verified Stryker mutation testing quality gate passed with fresh report (≤ ${MAX_REPORT_AGE_DAYS} days) and zero production code drift.
 `;
     }
     await core.summary.addRaw(summary).write();
@@ -309,5 +327,7 @@ module.exports = verifyMutationGate;
 module.exports.verifyMutationGate = verifyMutationGate;
 module.exports.loadThresholds = loadThresholds;
 module.exports.parseScoreFromDescription = parseScoreFromDescription;
+module.exports.parsePackageCountFromDescription = parsePackageCountFromDescription;
 module.exports.evaluateScore = evaluateScore;
 module.exports.MAX_REPORT_AGE_DAYS = MAX_REPORT_AGE_DAYS;
+module.exports.EXPECTED_PACKAGE_COUNT = EXPECTED_PACKAGE_COUNT;

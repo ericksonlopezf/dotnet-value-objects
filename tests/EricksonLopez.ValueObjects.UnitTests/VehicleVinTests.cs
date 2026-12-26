@@ -81,6 +81,19 @@ public sealed class VehicleVinTests
         result.Error.Code.Should().Be("VehicleVin.InvalidFormat");
     }
 
+    [Theory]
+    [InlineData("1HGCM82633A\u041E04352")] // Cyrillic 'О'
+    [InlineData("1HGCM82633A\u039F04352")] // Greek 'Ο'
+    [InlineData("1HGCM82633A٠04352")]     // Arabic-Indic '٠'
+    [InlineData("1HGCM82633A０04352")]     // Fullwidth '０'
+    public void Create_NonAsciiCharacters_ReturnsInvalidFormatError(string invalidVin)
+    {
+        var result = VehicleVin.Create(invalidVin);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("VehicleVin.InvalidFormat");
+    }
+
+
     [Fact]
     public void Properties_AliasesAndInternalFactories_WorkCorrectly()
     {

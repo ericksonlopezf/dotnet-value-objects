@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a unique supplier, vendor, or contractor master data code.
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–40 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> ERP, Purchasing, Accounts Payable, Inventory, Logistics</para>
+/// Represents a unique supplier, vendor, or contractor master data code, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 1-40 characters, containing uppercase alphanumeric characters and standard separators (<c>. _ / -</c>).
+/// </remarks>
 public sealed record SupplierCode : StringValueObject<SupplierCode>
 {
     private SupplierCode(string value) : base(value) { }

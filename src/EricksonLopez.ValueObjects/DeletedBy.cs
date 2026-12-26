@@ -6,10 +6,10 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents the identity of the actor who marked an entity as deleted (soft delete).
 /// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–120 characters, uppercase alphanumeric or human/system identifier characters. Stored uppercase.</para>
-/// <para><b>Used by:</b> All bounded contexts (Soft delete audit trail)</para>
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 1–120 characters, uppercase alphanumeric or human/system identifier characters, stored uppercase.</para>
+/// </remarks>
 public sealed record DeletedBy : StringValueObject<DeletedBy>
 {
     private DeletedBy(string value) : base(value) { }
@@ -23,7 +23,7 @@ public sealed record DeletedBy : StringValueObject<DeletedBy>
     {
         return StringPipeline.Required(value, nameof(DeletedBy), 1, 120,
             static n => new DeletedBy(n), StringPipeline.NormalizeCode,
-            StringPipeline.LooseIdentifierPattern);
+            StringPipeline.AuditActorPattern);
     }
 }
 

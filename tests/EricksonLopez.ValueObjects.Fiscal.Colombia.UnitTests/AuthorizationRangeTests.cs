@@ -1,4 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
+using System;
 using AwesomeAssertions;
 using EricksonLopez.Result;
 using EricksonLopez.ValueObjects.Fiscal.Colombia;
@@ -73,6 +74,67 @@ public sealed class AuthorizationRangeTests
         r1.Equals((object)r2).Should().BeTrue();
         r1.Equals(rDiff).Should().BeFalse();
         r1.GetHashCode().Should().Be(r2.GetHashCode());
+    }
+
+    [Fact]
+    public void Create_StringAndSpan_SucceedsAndFails()
+    {
+        var res1 = AuthorizationRange.Create("[1..100]");
+        res1.IsSuccess.Should().BeTrue();
+        res1.Value.From.Should().Be(1);
+        res1.Value.To.Should().Be(100);
+
+        var res2 = AuthorizationRange.Create("1..100");
+        res2.IsSuccess.Should().BeTrue();
+        res2.Value.From.Should().Be(1);
+        res2.Value.To.Should().Be(100);
+
+        AuthorizationRange.Create("").IsFailure.Should().BeTrue();
+        AuthorizationRange.Create("   ").IsFailure.Should().BeTrue();
+        AuthorizationRange.Create((string?)null).IsFailure.Should().BeTrue();
+        AuthorizationRange.Create("invalid").IsFailure.Should().BeTrue();
+        AuthorizationRange.Create("abc..def").IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Parse_And_TryParse_SucceedsAndFailsCorrectly()
+    {
+        var p1 = AuthorizationRange.Parse("[1..100]", System.Globalization.CultureInfo.InvariantCulture);
+        p1.From.Should().Be(1);
+        p1.To.Should().Be(100);
+
+        var p2 = AuthorizationRange.Parse("[1..100]".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        p2.From.Should().Be(1);
+        p2.To.Should().Be(100);
+
+        AuthorizationRange.TryParse("[1..100]", null, out var try1).Should().BeTrue();
+        try1.From.Should().Be(1);
+
+        AuthorizationRange.TryParse("[1..100]".AsSpan(), null, out var try2).Should().BeTrue();
+        try2.From.Should().Be(1);
+
+        Action act1 = () => AuthorizationRange.Parse("invalid", System.Globalization.CultureInfo.InvariantCulture);
+        act1.Should().Throw<FormatException>();
+
+        Action act2 = () => AuthorizationRange.Parse("invalid".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        act2.Should().Throw<FormatException>();
+
+        AuthorizationRange.TryParse("invalid", null, out var fail1).Should().BeFalse();
+        fail1.Should().Be(default(AuthorizationRange));
+
+        AuthorizationRange.TryParse((string?)null, null, out var failNull).Should().BeFalse();
+        failNull.Should().Be(default(AuthorizationRange));
+
+        AuthorizationRange.TryParse("invalid".AsSpan(), null, out var fail2).Should().BeFalse();
+        fail2.Should().Be(default(AuthorizationRange));
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(AuthorizationRange).ToString().Should().Be(string.Empty);
+        default(AuthorizationRange).IsInitialized.Should().BeFalse();
+        AuthorizationRange.Create(1, 100).Value.IsInitialized.Should().BeTrue();
     }
 }
 

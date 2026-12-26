@@ -392,6 +392,10 @@ Console.WriteLine($"Window: {window}, Duration: {window.DurationInDays} days");
 - **Solution**: Decorate custom VO with `[SensitiveData]` and override `IsSensitive`/`Mask`.
 - **Code**:
 ```csharp
+var key = ApiKey.Create("sk-live-secret-token").Value;
+Console.WriteLine(key.Value);      // sk-live-secret-token (real value for domain logic)
+Console.WriteLine(key.ToString()); // sk-***              (redacted for logs)
+
 [SensitiveData(mask: "sk-***")]
 public sealed record ApiKey : StringValueObject<ApiKey>
 {
@@ -399,10 +403,6 @@ public sealed record ApiKey : StringValueObject<ApiKey>
     protected override string Mask => "sk-***";
     // ...
 }
-
-var key = ApiKey.Create("sk-live-secret-token").Value;
-Console.WriteLine(key.Value);   // sk-live-secret-token  (real value for domain logic)
-Console.WriteLine(key.ToString()); // sk-***              (redacted for logs)
 ```
 - **Best Practice**: Always use `.Value` for domain operations, rely on `ToString()` for logging/tracing.
 
@@ -578,8 +578,8 @@ Money net    = discount.ApplyTo(price); // $850.00 USD
 ```mermaid
 graph TD
     subgraph CoreDomain ["Core Domain (Domain Purity)"]
-        EVO["EricksonLopez.ValueObjects<br/>(Base, Universal VOs, Range, Money)"]
-        EVODP["EricksonLopez.ValueObjects.DomainPrimitives<br/>(Abstractions Bridge)"]
+        EVO["EricksonLopez.ValueObjects (Base, Universal VOs, Range, Money)"]
+        EVODP["EricksonLopez.ValueObjects.DomainPrimitives (Abstractions Bridge)"]
     end
 
     subgraph FiscalSatellites ["Fiscal Satellites (Multi-Country Compliance)"]
@@ -592,13 +592,13 @@ graph TD
     end
 
     subgraph InfrastructureAdapters ["Infrastructure Adapters (Zero Domain Pollution)"]
-        EF["ValueObjects.EntityFrameworkCore<br/>(EF Core 10 Converters)"]
-        DAP["ValueObjects.Dapper<br/>(SqlMapper TypeHandlers)"]
-        JSON["ValueObjects.Serialization.Json<br/>(System.Text.Json Converters)"]
+        EF["ValueObjects.EntityFrameworkCore (EF Core 10 Converters)"]
+        DAP["ValueObjects.Dapper (SqlMapper TypeHandlers)"]
+        JSON["ValueObjects.Serialization.Json (System.Text.Json Converters)"]
     end
 
     subgraph ShowcaseProject ["Showcase & Reference Runtime"]
-        SHOWCASE["EricksonLopez.ValueObjects.Samples<br/>(Levels 00 to 10)"]
+        SHOWCASE["EricksonLopez.ValueObjects.Samples (Levels 00 to 11)"]
     end
 
     FAR --> EVO
@@ -665,8 +665,8 @@ stateDiagram-v2
     ChecksumPending --> Invalid : Checksum mismatch
     InvariantsPending --> Valid : Length/Regex/Range passes
     InvariantsPending --> Invalid : Invariant violation
-    Valid --> Instantiated : Result&lt;T&gt;.Success(new VO(value))
-    Invalid --> ErrorResult : Result&lt;T&gt;.Failure(Error.Validation)
+    Valid --> Instantiated : "Result<T>.Success(new VO(value))"
+    Invalid --> ErrorResult : "Result<T>.Failure(Error.Validation)"
     Instantiated --> Persisted : EF Core ValueConverter / Dapper TypeHandler
     Instantiated --> Serialized : System.Text.Json Converter
     Instantiated --> Logged : ToString() → masked if [SensitiveData]

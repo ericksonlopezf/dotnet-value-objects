@@ -1,5 +1,4 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using System.Text.RegularExpressions;
 using EricksonLopez.Result;
 
@@ -10,7 +9,7 @@ namespace EricksonLopez.ValueObjects;
 /// </summary>
 public sealed partial record PostalCode : StringValueObject<PostalCode>
 {
-    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9 -]{1,18}[A-Z0-9]$")]
+    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9 -]{1,18}[A-Z0-9]$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex PostalCodePattern();
 
     private PostalCode(string value) : base(value) { }

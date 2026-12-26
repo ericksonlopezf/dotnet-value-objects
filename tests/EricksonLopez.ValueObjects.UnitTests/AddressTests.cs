@@ -82,10 +82,10 @@ public sealed class AddressTests
         invalidCityPattern.Error.Code.Should().Be("Address.City.InvalidFormat");
         invalidCityPattern.Error.Description.Should().Be("City can contain letters, digits, spaces, and common punctuation.");
 
-        var invalidProvincePattern = Address.Create("Street", "City", "Province123", country);
+        var invalidProvincePattern = Address.Create("Street", "City", "Province<script>", country);
         invalidProvincePattern.IsFailure.Should().BeTrue();
         invalidProvincePattern.Error.Code.Should().Be("Address.Province.InvalidFormat");
-        invalidProvincePattern.Error.Description.Should().Be("Province can contain letters, spaces, apostrophes, periods, or hyphens.");
+        invalidProvincePattern.Error.Description.Should().Contain("Province can contain letters");
     }
 
     [Fact]

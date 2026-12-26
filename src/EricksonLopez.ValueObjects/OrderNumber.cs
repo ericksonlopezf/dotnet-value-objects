@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a commercial order identifier (sales order, purchase order, service order).
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–60 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> ERP, POS, E-commerce, Procurement, Electronic Invoicing</para>
+/// Represents a commercial order identifier (sales order, purchase order, or service order), normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 1-60 characters, containing uppercase alphanumeric characters and standard separators (<c>. _ / -</c>).
+/// </remarks>
 public sealed record OrderNumber : StringValueObject<OrderNumber>
 {
     private OrderNumber(string value) : base(value) { }

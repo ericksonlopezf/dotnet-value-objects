@@ -1,7 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using System.Collections.Immutable;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -10,6 +8,10 @@ namespace EricksonLopez.ValueObjects.Analyzers;
 /// <summary>
 /// Provides a Roslyn diagnostic analyzer that enforces Value Objects declare at least one public static factory method named 'Create'.
 /// </summary>
+/// <remarks>
+/// Reports diagnostic <c>ELVO002</c> on concrete Value Object types that lack a public static <c>Create</c> method returning
+/// either the Value Object type or a <c>Result&lt;T&gt;</c>.
+/// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ValueObjectFactoryAnalyzer : DiagnosticAnalyzer
 {
@@ -25,7 +27,8 @@ public sealed class ValueObjectFactoryAnalyzer : DiagnosticAnalyzer
         "Architecture.Domain",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Value Objects in Domain-Driven Design must provide a static factory method named 'Create' that encapsulates invariant validation and returns a Result.");
+        description: "Value Objects in Domain-Driven Design must provide a static factory method named 'Create' that encapsulates invariant validation and returns a Result.",
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/rules/elvo002.md");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
@@ -35,45 +38,45 @@ public sealed class ValueObjectFactoryAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        context.RegisterSymbolAction(AnalyzeNamedType, SymbolKind.NamedType);
+        context.RegisterCompilationStartAction(static startContext =>
+        {
+            var symbols = ValueObjectSymbols.TryCreate(startContext.Compilation);
+            if (symbols is null)
+            {
+                return;
+            }
+
+            startContext.RegisterSymbolAction(ctx => AnalyzeNamedType(ctx, symbols), SymbolKind.NamedType);
+        });
     }
 
-    private static void AnalyzeNamedType(SymbolAnalysisContext context)
+    private static void AnalyzeNamedType(SymbolAnalysisContext context, ValueObjectSymbols symbols)
     {
-        var namedTypeSymbol = (INamedTypeSymbol)context.Symbol;
-
-        // Skip abstract types or interfaces
-        if (namedTypeSymbol.IsAbstract || namedTypeSymbol.TypeKind == TypeKind.Interface) return;
-
-        bool isValueObject = namedTypeSymbol.AllInterfaces.Any(i => i.Name == "IValueObject");
-        if (!isValueObject)
+        var namedType = (INamedTypeSymbol)context.Symbol;
+        if (namedType.IsAbstract || !symbols.IsValueObject(namedType))
         {
-            for (var baseType = namedTypeSymbol.BaseType; baseType is not null && !isValueObject; baseType = baseType.BaseType)
-            {
-                if (baseType.Name is "ValueObject" or "SingleValueObject" or "StringValueObject")
+            return;
+        }
+
+        bool hasValidCreateFactory = false;
+        foreach (var member in namedType.GetMembers("Create"))
+        {
+            if (member is IMethodSymbol
                 {
-                    isValueObject = true;
-                }
+                    MethodKind: MethodKind.Ordinary,
+                    IsStatic: true,
+                    DeclaredAccessibility: Accessibility.Public,
+                } method &&
+                symbols.IsValidFactoryReturnType(method.ReturnType, namedType))
+            {
+                hasValidCreateFactory = true;
+                break;
             }
         }
 
-        if (!isValueObject) return;
-
-        // Check if there is at least one public static Create method
-        bool hasCreateFactory = namedTypeSymbol.GetMembers("Create")
-            .OfType<IMethodSymbol>()
-            .Any(m => m.IsStatic && m.DeclaredAccessibility == Accessibility.Public);
-
-        if (!hasCreateFactory)
+        if (!hasValidCreateFactory)
         {
-            var location = namedTypeSymbol.Locations[0];
-            var diagnostic = Diagnostic.Create(
-                Rule,
-                location,
-                namedTypeSymbol.Name);
-            context.ReportDiagnostic(diagnostic);
+            context.ReportDiagnostic(Diagnostic.Create(Rule, namedType.Locations[0], namedType.Name));
         }
     }
 }
-
-

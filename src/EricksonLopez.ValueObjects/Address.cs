@@ -7,7 +7,7 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents a structured physical address composed of street, city, province, country, and postal code.
 /// </summary>
-public sealed record Address : ValueObject
+public sealed record Address : ValueObject, IValueObject<Address>
 {
     /// <summary>
     /// Gets the street address component.
@@ -93,9 +93,9 @@ public sealed record Address : ValueObject
             "Address.Province",
             1,
             120,
-            StringPipeline.NormalizeHumanName,
-            StringPipeline.HumanNamePattern,
-            "Province can contain letters, spaces, apostrophes, periods, or hyphens.");
+            StringPipeline.NormalizeBusinessName,
+            StringPipeline.BusinessNamePattern,
+            "Province can contain letters, digits, spaces, and common punctuation.");
 
         if (provinceResult.IsFailure)
             return Result<Address>.Failure(provinceResult.Error);

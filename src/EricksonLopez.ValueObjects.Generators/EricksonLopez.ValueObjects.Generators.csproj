@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
@@ -9,12 +8,12 @@
     <IsTrimmable>false</IsTrimmable>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <Description>Roslyn Incremental Source Generator for EricksonLopez.ValueObjects boilerplate-free creation.</Description>
-    <PackageTags>$(CommonPackageTags);roslyn;source-generator;source-generators;incremental-generator;code-generation;metaprogramming</PackageTags>
+    <PackageTags>$(CommonPackageTags);value-objects;roslyn;source-generator;incremental-generator;code-generation;metaprogramming</PackageTags>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <DevelopmentDependency>true</DevelopmentDependency>
-    <NoWarn>$(NoWarn);RS2008;NU5128</NoWarn>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

@@ -6,10 +6,11 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents a manufacturing batch or production lot identifier for traceability.
 /// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–80 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> Manufacturing, Quality Control, Inventory, Food &amp; Beverage, Pharmaceuticals</para>
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 1–80 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
+/// <para>Used across Manufacturing, Quality Control, Inventory, Food &amp; Beverage, and Pharmaceuticals.</para>
+/// </remarks>
 public sealed record BatchNumber : StringValueObject<BatchNumber>
 {
     private BatchNumber(string value) : base(value) { }

@@ -90,10 +90,10 @@ public sealed class CudeTests
         tryRes2.Value.Should().Be(ValidCude);
 
         Action invalidParseStr = () => Cude.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CUDE: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("The CUDE must contain exactly 96 hexadecimal characters (SHA-384).");
 
         Action invalidParseSpan = () => Cude.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CUDE: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("The CUDE must contain exactly 96 hexadecimal characters (SHA-384).");
 
         Cude.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cude));

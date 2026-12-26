@@ -55,13 +55,26 @@ dotnet_diagnostic.xUnit1051.severity = warning
 dotnet_diagnostic.CA1000.severity = none
 # CA1716: Identifiers should not match keywords (Standard in DDD / functional design)
 dotnet_diagnostic.CA1716.severity = none
+# RESULT001: Zero-allocation readonly record struct Value Objects (ADR-003) intentionally use decimal/composite structs exceeding the 32-byte Result<T> envelope threshold to guarantee 0 B heap allocation.
+dotnet_diagnostic.RESULT001.severity = none
 
-# Testing Living Specifications & Osherove Pattern (ADR-014)
+# Testing Living Specifications & Osherove Pattern (ADR-014 / ADR-038)
+[src/**/*.cs]
+dotnet_diagnostic.CS0618.severity = error
+dotnet_diagnostic.CS0619.severity = error
+dotnet_diagnostic.CS1591.severity = warning
+dotnet_diagnostic.IDE1006.severity = warning
+dotnet_diagnostic.CA1707.severity = error
+dotnet_diagnostic.CA1852.severity = warning
+dotnet_diagnostic.CA1305.severity = warning
+
 [tests/**/*.cs]
 # IDE1006: Permits Osherove naming pattern UnitOfWork_StateUnderTest_ExpectedBehavior
 dotnet_diagnostic.IDE1006.severity = none
 # CA1707: Permits underscores in test method identifiers
 dotnet_diagnostic.CA1707.severity = none
+# CA1852: Permits non-sealed test fixtures, TheoryData, and test doubles
+dotnet_diagnostic.CA1852.severity = none
 # CS1591: XML comments not required for test suites
 dotnet_diagnostic.CS1591.severity = none
 # CA1305: String formatting in assertions does not require explicit culture info
@@ -73,10 +86,14 @@ dotnet_diagnostic.CA1826.severity = none
 
 [benchmarks/**/*.cs]
 dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.IDE1006.severity = none
 dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1852.severity = none
 dotnet_diagnostic.CA1305.severity = none
 
 [samples/**/*.cs]
 dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.IDE1006.severity = none
 dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1852.severity = none
 dotnet_diagnostic.CA1305.severity = none

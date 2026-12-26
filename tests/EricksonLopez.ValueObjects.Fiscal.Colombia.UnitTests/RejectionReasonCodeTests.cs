@@ -83,10 +83,10 @@ public sealed class RejectionReasonCodeTests
         tryRes2.Code.Should().Be("01");
 
         Action invalidParseStr = () => RejectionReasonCode.Parse("05", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid RADIAN rejection reason code: '05'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("The rejection reason code is invalid for RADIAN Event 031 (allowed: 01, 02, 03, 04).");
 
         Action invalidParseSpan = () => RejectionReasonCode.Parse("05".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid RADIAN rejection reason code: '05'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("The rejection reason code is invalid for RADIAN Event 031 (allowed: 01, 02, 03, 04).");
 
         RejectionReasonCode.TryParse("05", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(RejectionReasonCode));
@@ -96,6 +96,25 @@ public sealed class RejectionReasonCodeTests
 
         RejectionReasonCode.TryParse("05".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(RejectionReasonCode));
+    }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = RejectionReasonCode.Create("01 - Invalid Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("RejectionReasonCode.InvalidDescription");
+
+        var emptySep = RejectionReasonCode.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(RejectionReasonCode).ToString().Should().Be(string.Empty);
+        default(RejectionReasonCode).IsInitialized.Should().BeFalse();
+        RejectionReasonCode.Inconsistencies.IsInitialized.Should().BeTrue();
     }
 }
 

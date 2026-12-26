@@ -6,10 +6,10 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents a unique customer, client, or account master data code.
 /// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–40 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> ERP, CRM, POS, Electronic Invoicing, Subscriptions</para>
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 1–40 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
+/// </remarks>
 public sealed record CustomerCode : StringValueObject<CustomerCode>
 {
     private CustomerCode(string value) : base(value) { }

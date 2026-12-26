@@ -18,7 +18,7 @@ Using `System.Reflection` in static constructors or base classes (e.g. searching
 
 1. **Eliminate Runtime Reflection:** Remove all reflection calls (`GetCustomAttribute`, `MakeGenericType`, `Type.GetType`) from core domain base classes.
 2. **Explicit Property Overrides:** Masking metadata is evaluated via virtual properties or compile-time Source Generators.
-3. **Compile-Time Verification:** The solution enforces `<IsAotCompatible>true</IsAotCompatible>` and validates execution via the `EricksonLopez.ValueObjects.NativeAotTests` smoke test suite.
+3. **Compile-Time Verification:** The solution enforces `<IsAotCompatible>true</IsAotCompatible>` on runtime packages (with explicit `EX-AOT-PARTIAL` notes on `EntityFrameworkCore` and `Dapper` for upstream ORM registration, and on `Serialization.Json` for the `ValueObjectJsonConverterFactory` dynamic reflection fallback when custom Value Objects are not pre-registered via `RegisterConverter`, `RegisterSingleValueConverter`, or `RegisterParsableConverter`) and validates execution via the `EricksonLopez.ValueObjects.AotSmokeTest` smoke test suite.
 
 ## Consequences
 

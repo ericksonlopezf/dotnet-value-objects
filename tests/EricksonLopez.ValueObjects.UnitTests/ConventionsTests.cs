@@ -18,6 +18,26 @@ public sealed class ConventionsTests
 {
     private static readonly string SolutionRoot = FindSolutionRoot();
 
+    private static readonly HashSet<string> PrunedDirectories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git",
+        ".vs",
+        "bin",
+        "obj",
+        "StrykerOutput",
+        "TestResults",
+        "test-results",
+        "CoverageReport",
+        "BenchmarkDotNet.Artifacts",
+        "pr-results",
+        "results",
+        "artifacts",
+        "nupkgs",
+        "node_modules",
+        "scratch",
+        "audit"
+    };
+
     private static string FindSolutionRoot()
     {
         string current = AppContext.BaseDirectory;
@@ -38,24 +58,43 @@ public sealed class ConventionsTests
         return Directory.GetCurrentDirectory();
     }
 
+    private static List<string> EnumeratePrunedFiles(string rootDir, string searchPattern)
+    {
+        var results = new List<string>();
+        var stack = new Stack<string>();
+        stack.Push(rootDir);
+
+        while (stack.Count > 0)
+        {
+            string current = stack.Pop();
+            foreach (string file in Directory.EnumerateFiles(current, searchPattern, SearchOption.TopDirectoryOnly))
+            {
+                results.Add(file);
+            }
+
+            foreach (string subDir in Directory.EnumerateDirectories(current, "*", SearchOption.TopDirectoryOnly))
+            {
+                string dirName = Path.GetFileName(subDir);
+                if (!PrunedDirectories.Contains(dirName))
+                {
+                    stack.Push(subDir);
+                }
+            }
+        }
+
+        return results;
+    }
+
     [Fact]
     public void AllCSharpSourceFiles_ShouldContainMitLicenseHeader()
     {
-        // Arrange
         const string expectedHeader = "// Copyright © Erickson Lopez. MIT License.";
-        var csFiles = Directory.GetFiles(SolutionRoot, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}StrykerOutput{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}scratch{Path.DirectorySeparatorChar}"))
-            .ToList();
+        var csFiles = EnumeratePrunedFiles(SolutionRoot, "*.cs");
 
         csFiles.Should().NotBeEmpty("Solution should contain C# source files");
 
-        // Act & Assert
         var missingHeaderFiles = csFiles
-            .Where(f =>
+            .Where(static f =>
             {
                 using var reader = new StreamReader(f);
                 string? firstLine = reader.ReadLine()?.Trim();
@@ -70,8 +109,7 @@ public sealed class ConventionsTests
     [Fact]
     public void MarkdownDocumentationFiles_ShouldFollowKebabCaseNaming_ExceptStandardRootFiles()
     {
-        // Arrange
-        var allowedUppercaseRootFiles = new HashSet<string>(StringComparer.Ordinal)
+        var allowedUppercaseFiles = new HashSet<string>(StringComparer.Ordinal)
         {
             "README.md",
             "SECURITY.md",
@@ -80,30 +118,22 @@ public sealed class ConventionsTests
             "CHANGELOG.md",
             "SUPPORT.md",
             "GOVERNANCE.md",
-            "PULL_REQUEST_TEMPLATE.md"
+            "PULL_REQUEST_TEMPLATE.md",
+            "AUDIT.md",
+            "AnalyzerReleases.Shipped.md",
+            "AnalyzerReleases.Unshipped.md"
         };
 
-        var mdFiles = Directory.GetFiles(SolutionRoot, "*.md", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}BenchmarkDotNet.Artifacts{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}MEGA-AUDITORIA{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}StrykerOutput{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}TestResults{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}test-results{Path.DirectorySeparatorChar}"))
-            .ToList();
-
+        var mdFiles = EnumeratePrunedFiles(SolutionRoot, "*.md");
         mdFiles.Should().NotBeEmpty();
 
-        var kebabCaseRegex = new Regex(@"^[a-z0-9\-_]+(\.[a-z0-9\-_]+)*\.md$", RegexOptions.Compiled);
+        var kebabCaseRegex = new Regex(@"^[a-z0-9\-]+(\.[a-z0-9\-]+)*\.md$", RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
 
-        // Act
         var invalidFiles = mdFiles
             .Where(f =>
             {
                 string fileName = Path.GetFileName(f);
-                if (allowedUppercaseRootFiles.Contains(fileName))
+                if (allowedUppercaseFiles.Contains(fileName))
                 {
                     return false;
                 }
@@ -112,45 +142,36 @@ public sealed class ConventionsTests
             })
             .ToList();
 
-        // Assert
         invalidFiles.Should().BeEmpty(
-            $"All non-standard Markdown documentation files must follow lowercase kebab-case naming. Non-compliant: {string.Join(", ", invalidFiles.Select(Path.GetFileName))}");
+            $"All non-standard Markdown documentation files must follow strict lowercase kebab-case naming (no underscores). Non-compliant: {string.Join(", ", invalidFiles.Select(Path.GetFileName))}");
     }
 
     [Fact]
     public void ProductionSourceCode_ShouldContainZeroObsoleteAttributes()
     {
-        // Arrange
         string srcDir = Path.Combine(SolutionRoot, "src");
-        var srcCsFiles = Directory.GetFiles(srcDir, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
-            .ToList();
+        var srcCsFiles = EnumeratePrunedFiles(srcDir, "*.cs");
 
         srcCsFiles.Should().NotBeEmpty("Production source code should be present");
 
-        var obsoleteRegex = new Regex(@"\[\s*Obsolete(\s*\(.*\))?\s*\]", RegexOptions.Compiled);
+        var obsoleteRegex = new Regex(@"\[\s*Obsolete(\s*\(.*\))?\s*\]", RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
 
-        // Act
         var filesWithObsolete = srcCsFiles
             .Where(f => obsoleteRegex.IsMatch(File.ReadAllText(f)))
             .Select(Path.GetFileName)
             .ToList();
 
-        // Assert
         filesWithObsolete.Should().BeEmpty("Ecosystem enforces a strict zero-[Obsolete] policy in production code.");
     }
 
     [Fact]
     public void DirectoryBuildProps_ShouldContainCorrectRepositoryUrlAndAuthor()
     {
-        // Arrange
         string propsPath = Path.Combine(SolutionRoot, "Directory.Build.props");
         File.Exists(propsPath).Should().BeTrue("Directory.Build.props must exist at root");
 
         string content = File.ReadAllText(propsPath);
 
-        // Act & Assert
         content.Should().Contain("<Authors>Erickson Lopez</Authors>");
         content.Should().Contain("<RepositoryUrl>https://github.com/ericksonlopezf/dotnet-value-objects</RepositoryUrl>");
         content.Should().Contain("<PackageProjectUrl>https://ericksonlopez.dev/value-objects</PackageProjectUrl>");
@@ -159,7 +180,6 @@ public sealed class ConventionsTests
     [Fact]
     public void FiscalProjects_ShouldHaveDedicatedCountrySpecificIcons_DistinctFromRootIcon()
     {
-        // Arrange
         string rootIconPath = Path.Combine(SolutionRoot, "icon.png");
         File.Exists(rootIconPath).Should().BeTrue("Root icon.png must exist at the solution root");
 
@@ -179,7 +199,6 @@ public sealed class ConventionsTests
 
         var fiscalHashes = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
 
-        // Act & Assert
         foreach (string country in fiscalProjects)
         {
             string projectDir = Path.Combine(SolutionRoot, "src", $"EricksonLopez.ValueObjects.Fiscal.{country}");
@@ -198,7 +217,6 @@ public sealed class ConventionsTests
             fiscalHashes[country] = iconHash;
         }
 
-        // Verify each country has a unique icon
         var uniqueHashes = fiscalHashes.Values.Distinct(new ByteArrayEqualityComparer()).Count();
         uniqueHashes.Should().Be(fiscalProjects.Length, "Each fiscal country project must have a distinct, unique icon");
     }
@@ -206,19 +224,13 @@ public sealed class ConventionsTests
     [Fact]
     public void AllSourceProjects_ShouldResolveValidPackageIcon_ViaLocalOrRootFallback()
     {
-        // Arrange
         string srcDir = Path.Combine(SolutionRoot, "src");
         string rootIconPath = Path.Combine(SolutionRoot, "icon.png");
         File.Exists(rootIconPath).Should().BeTrue("Root icon.png must exist as fallback");
 
-        var csprojFiles = Directory.GetFiles(srcDir, "*.csproj", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
-            .ToList();
-
+        var csprojFiles = EnumeratePrunedFiles(srcDir, "*.csproj");
         csprojFiles.Should().NotBeEmpty("Solution should contain source projects");
 
-        // Act & Assert
         foreach (string csproj in csprojFiles)
         {
             string projectFolder = Path.GetDirectoryName(csproj)!;
@@ -235,11 +247,9 @@ public sealed class ConventionsTests
     [Fact]
     public void DirectoryBuildProps_ShouldEnforcePackageIconConfigurationAndFallbackPackaging()
     {
-        // Arrange
         string propsPath = Path.Combine(SolutionRoot, "Directory.Build.props");
         string content = File.ReadAllText(propsPath);
 
-        // Act & Assert
         content.Should().Contain("<PackageIcon>icon.png</PackageIcon>",
             "Directory.Build.props must globally declare PackageIcon as icon.png");
         content.Should().Contain(@"<None Include=""icon.png"" Pack=""true"" PackagePath=""\"" Condition=""Exists('icon.png')"" />",
@@ -251,11 +261,9 @@ public sealed class ConventionsTests
     [Fact]
     public void DirectoryBuildProps_ShouldEnforceImplicitUsingsDisabled()
     {
-        // Arrange
         string propsPath = Path.Combine(SolutionRoot, "Directory.Build.props");
         string content = File.ReadAllText(propsPath);
 
-        // Act & Assert
         content.Should().Contain("<ImplicitUsings>disable</ImplicitUsings>",
             "Directory.Build.props must globally declare ImplicitUsings as disable.");
     }
@@ -263,23 +271,15 @@ public sealed class ConventionsTests
     [Fact]
     public void AllCSharpSourceFiles_ShouldContainZeroPragmaWarningDisableDirectives()
     {
-        // Arrange
-        var csFiles = Directory.GetFiles(SolutionRoot, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}") &&
-                        !f.Contains($"{Path.DirectorySeparatorChar}StrykerOutput{Path.DirectorySeparatorChar}"))
-            .ToList();
+        var csFiles = EnumeratePrunedFiles(SolutionRoot, "*.cs");
 
-        var pragmaRegex = new Regex(@"^\s*#pragma\s+warning\s+disable\b", RegexOptions.Multiline | RegexOptions.Compiled);
+        var pragmaRegex = new Regex(@"^\s*#pragma\s+warning\s+disable\b", RegexOptions.Multiline | RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
 
-        // Act
         var filesWithPragma = csFiles
             .Where(f => pragmaRegex.IsMatch(File.ReadAllText(f)))
             .Select(Path.GetFileName)
             .ToList();
 
-        // Assert
         filesWithPragma.Should().BeEmpty(
             $"Zero '#pragma warning disable' directives are permitted in the ecosystem. Non-compliant: {string.Join(", ", filesWithPragma)}");
     }
@@ -287,27 +287,30 @@ public sealed class ConventionsTests
     [Fact]
     public void SecurityPolicy_ShouldReflectCurrentMajorVersionSupport()
     {
-        // Arrange
+        string propsPath = Path.Combine(SolutionRoot, "Directory.Build.props");
+        string propsContent = File.ReadAllText(propsPath);
+        var versionMatch = Regex.Match(propsContent, @"<VersionPrefix>(\d+\.\d+)\.\d+</VersionPrefix>");
+        versionMatch.Success.Should().BeTrue("Directory.Build.props must declare <VersionPrefix>");
+        string activeSeries = $"**{versionMatch.Groups[1].Value}.x**";
+
         string secPath = Path.Combine(SolutionRoot, "SECURITY.md");
         File.Exists(secPath).Should().BeTrue("SECURITY.md must exist");
 
         string content = File.ReadAllText(secPath);
 
-        // Act & Assert
-        content.Should().Contain("**2.0.x**", "SECURITY.md must support active 2.0.x major release.");
+        content.Should().Contain(activeSeries, $"SECURITY.md must designate active {activeSeries} release.");
+        content.Should().Contain("**2.0.x**", "SECURITY.md must explicitly document legacy 2.0.x status.");
         content.Should().Contain("**1.0.x**", "SECURITY.md must explicitly document legacy 1.0.x status.");
     }
 
     [Fact]
     public void IssueTemplates_ShouldFollowKebabCaseNamingAndMaintainerAssignees()
     {
-        // Arrange
         string issueTmplDir = Path.Combine(SolutionRoot, ".github", "ISSUE_TEMPLATE");
         if (!Directory.Exists(issueTmplDir)) return;
 
         var tmplFiles = Directory.GetFiles(issueTmplDir);
 
-        // Act & Assert
         foreach (string tmpl in tmplFiles)
         {
             string fileName = Path.GetFileName(tmpl);
@@ -317,6 +320,12 @@ public sealed class ConventionsTests
             content.Should().NotContain("assignees: 'ericksonlopez'",
                 $"Issue template '{fileName}' must reference official maintainer handle 'ericksonlopezf'.");
         }
+    }
+
+    [Fact]
+    public void CoreStructs_ShouldSatisfyDefaultNullSafetyContract()
+    {
+        ValueObjectContractExtensions.AssertAssemblyStructDefaultNullSafety(typeof(Money).Assembly);
     }
 
     private sealed class ByteArrayEqualityComparer : IEqualityComparer<byte[]>
@@ -340,4 +349,3 @@ public sealed class ConventionsTests
         }
     }
 }
-

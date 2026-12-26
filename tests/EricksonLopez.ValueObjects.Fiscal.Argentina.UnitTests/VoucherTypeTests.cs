@@ -116,7 +116,7 @@ public sealed class VoucherTypeTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(4)]
+    [InlineData(998)]
     [InlineData(999)]
     public void Create_InvalidCode_ReturnsInvalidCodeError(int invalidCode)
     {
@@ -184,6 +184,25 @@ public sealed class VoucherTypeTests
             (x, y) => x <= y,
             (x, y) => x > y,
             (x, y) => x >= y);
+    }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = VoucherType.Create("1 - Invalid Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("VoucherType.InvalidDescription");
+
+        var emptySep = VoucherType.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(VoucherType).ToString().Should().Be(string.Empty);
+        default(VoucherType).IsInitialized.Should().BeFalse();
+        VoucherType.InvoiceA.IsInitialized.Should().BeTrue();
     }
 }
 

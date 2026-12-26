@@ -93,6 +93,33 @@ public sealed class GeoCoordinateTests
         r2.Longitude.Should().Be(0.0);
     }
 
+    [Fact]
+    public void TryParse_EuropeanAndLatinCultures_ParsesSemicolonAndCommaDelimiters()
+    {
+        var spanish = System.Globalization.CultureInfo.GetCultureInfo("es-ES");
+        var german = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
+        // European format with semicolon delimiter and decimal commas
+        GeoCoordinate.TryParse("40,7128; -74,0060", spanish, out var coordEs).Should().BeTrue();
+        coordEs.Latitude.Should().BeApproximately(40.7128, 0.0001);
+        coordEs.Longitude.Should().BeApproximately(-74.0060, 0.0001);
+
+        // German format with semicolon
+        GeoCoordinate.TryParse("52,5200; 13,4050", german, out var coordDe).Should().BeTrue();
+        coordDe.Latitude.Should().BeApproximately(52.5200, 0.0001);
+        coordDe.Longitude.Should().BeApproximately(13.4050, 0.0001);
+
+        // European format with comma-space delimiter
+        GeoCoordinate.TryParse("40,7128, -74,0060", spanish, out var coordEsComma).Should().BeTrue();
+        coordEsComma.Latitude.Should().BeApproximately(40.7128, 0.0001);
+        coordEsComma.Longitude.Should().BeApproximately(-74.0060, 0.0001);
+
+        // Invariant format parsed under Spanish culture provider fallback
+        GeoCoordinate.TryParse("40.7128, -74.0060", spanish, out var coordInvUnderEs).Should().BeTrue();
+        coordInvUnderEs.Latitude.Should().BeApproximately(40.7128, 0.0001);
+        coordInvUnderEs.Longitude.Should().BeApproximately(-74.0060, 0.0001);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

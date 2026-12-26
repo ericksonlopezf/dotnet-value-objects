@@ -96,7 +96,7 @@ public sealed class ValueObjectSqliteEntityFrameworkCoreTests
         var rnc = Rnc.Create("131880738").Value;
         var ncf = Ncf.Create("B0100000001").Value;
         var rfc = Rfc.Create("XAXX010101000").Value;
-        var curp = Curp.Create("AAAA000000HDFRRR00").Value;
+        var curp = Curp.Create("GODE561231HDFRRN00").Value;
         var cuit = Cuit.Create("20123456786").Value;
         var rut = Rut.Create("12345678-5").Value;
         var ruc = Ruc.Create("20100070970").Value;
@@ -146,7 +146,7 @@ public sealed class ValueObjectSqliteEntityFrameworkCoreTests
             loaded.Rnc.Value.Should().Be("131880738");
             loaded.Ncf.Value.Should().Be("B0100000001");
             loaded.Rfc.Value.Should().Be("XAXX010101000");
-            loaded.Curp.Value.Should().Be("AAAA000000HDFRRR00");
+            loaded.Curp.Value.Should().Be("GODE561231HDFRRN00");
             loaded.Cuit.Value.Should().Be("20123456786");
             loaded.Rut.ToCanonicalString().Should().Be("12345678-5");
             loaded.Ruc.Value.Should().Be("20100070970");
@@ -194,7 +194,7 @@ public sealed class ValueObjectSqliteEntityFrameworkCoreTests
                 Rnc = Rnc.Create("131880738").Value,
                 Ncf = Ncf.Create("B0100000001").Value,
                 Rfc = Rfc.Create("XAXX010101000").Value,
-                Curp = Curp.Create("AAAA000000HDFRRR00").Value,
+                Curp = Curp.Create("GODE561231HDFRRN00").Value,
                 Cuit = Cuit.Create("20123456786").Value,
                 Rut = Rut.Create("12345678-5").Value,
                 Ruc = Ruc.Create("20100070970").Value

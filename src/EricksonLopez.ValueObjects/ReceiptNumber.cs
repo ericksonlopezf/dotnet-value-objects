@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a payment or POS transaction receipt identifier.
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–60 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> POS, Treasury, Cash Register, ERP, Billing</para>
+/// Represents a payment or POS transaction receipt identifier, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 1-60 characters, containing uppercase alphanumeric characters and standard separators (<c>. _ / -</c>).
+/// </remarks>
 public sealed record ReceiptNumber : StringValueObject<ReceiptNumber>
 {
     private ReceiptNumber(string value) : base(value) { }

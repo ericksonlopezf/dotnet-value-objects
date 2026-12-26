@@ -1,27 +1,22 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using System.Text.RegularExpressions;
 using EricksonLopez.Result;
 
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents a tenant identifier in a multi-tenant SaaS system.
-/// DNS-friendly: lowercase letters, digits, and hyphens only.
-///
-/// <para><b>Architectural note:</b> <c>TenantCode</c> is placed in <c>Shared/</c>
-/// (not <c>SaaS/</c>) because it is used by every bounded context (13/13 systems)
-/// as the primary multi-tenancy discriminator, making it a universal cross-cutting
-/// concern rather than a SaaS-specific concept.</para>
-///
-/// <para><b>Rules:</b> 3–64 chars, DNS-friendly lowercase slug (letters, digits, hyphens),
-/// must start and end with a letter or digit.</para>
-/// <para><b>Used by:</b> All bounded contexts — universal tenancy discriminator</para>
+/// Represents a DNS-friendly tenant identifier in a multi-tenant system, normalized to lowercase.
 /// </summary>
+/// <remarks>
+/// Accepts 3-64 lowercase ASCII letters, digits, and hyphens, starting and ending with a letter or digit.
+/// </remarks>
 public sealed partial record TenantCode : StringValueObject<TenantCode>
 {
-    [GeneratedRegex(@"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")]
+    [GeneratedRegex(@"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex TenantCodePattern();
+
+    /// <summary>Gets a value indicating whether this tenant code fits within a single 63-octet RFC 1035 DNS subdomain label.</summary>
+    public bool IsValidDnsSubdomain => Value.Length <= 63;
 
     private TenantCode(string value) : base(value) { }
 

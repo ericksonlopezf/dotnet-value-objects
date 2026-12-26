@@ -147,6 +147,25 @@ public sealed class JurisdictionCodeTests
             (x, y) => x > y,
             (x, y) => x >= y);
     }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = JurisdictionCode.Create("901 - Invalid Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("JurisdictionCode.InvalidDescription");
+
+        var emptySep = JurisdictionCode.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(JurisdictionCode).ToString().Should().Be(string.Empty);
+        default(JurisdictionCode).IsInitialized.Should().BeFalse();
+        JurisdictionCode.Caba.IsInitialized.Should().BeTrue();
+    }
 }
 
 
