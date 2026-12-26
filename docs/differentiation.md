@@ -14,7 +14,7 @@ Built-in mathematical support for Martin Fowler's proportional allocation algori
 Pre-packaged, zero-dependency statutory libraries validate official tax IDs and electronic invoice structures for 6 Latin American nations (Dominican Republic, Chile, Colombia, Mexico, Peru, Argentina).
 
 ## 4. Live IDE Roslyn Diagnostic Analyzers
-Three specialized Roslyn analyzers (`ELVO001`, `ELVO002`, `ELVO003`) enforce Domain-Driven Design invariants directly inside the developer's IDE with automated code fixes.
+Four specialized Roslyn analyzers (`ELVO001`, `ELVO002`, `ELVO003`, `ELVO004`) enforce Domain-Driven Design invariants directly inside the developer's IDE with automated compile-time diagnostics.
 
-## 5. 100% NativeAOT & Trimming First
-Zero reliance on dynamic reflection, runtime code emission, or un-trimmable BCL converters guarantees minimal container binary sizes and instantaneous serverless startup.
+## 5. NativeAOT & Trimming First
+Core, Fiscal satellites, `Serialization.Json`, and `DomainPrimitives` eliminate dynamic runtime reflection and un-trimmable BCL converters (`Full` NativeAOT & trimming), while `EntityFrameworkCore` and `Dapper` use reflection-free value object factories with explicit `EX-AOT-PARTIAL` notes for upstream ORM registration.

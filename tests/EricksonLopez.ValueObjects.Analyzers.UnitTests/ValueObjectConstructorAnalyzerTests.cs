@@ -1,14 +1,11 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
-using System.Threading;
 using System.Threading.Tasks;
-
-namespace EricksonLopez.ValueObjects.Analyzers.UnitTests;
-
 using AwesomeAssertions;
 using EricksonLopez.ValueObjects.Analyzers;
 using Microsoft.CodeAnalysis;
 using Xunit;
+
+namespace EricksonLopez.ValueObjects.Analyzers.UnitTests;
 
 public sealed class ValueObjectConstructorAnalyzerTests
 {
@@ -22,7 +19,7 @@ public sealed class ValueObjectConstructorAnalyzerTests
 
         context.ConcurrentExecutionEnabled.Should().BeTrue();
         context.GeneratedCodeFlags.Should().Be(Microsoft.CodeAnalysis.Diagnostics.GeneratedCodeAnalysisFlags.None);
-        context.SymbolActionRegistered.Should().BeTrue();
+        context.CompilationStartActionRegistered.Should().BeTrue();
     }
 
     [Fact]
@@ -43,8 +40,7 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class MySampleVo : IValueObject
         {
@@ -62,12 +58,13 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject<TSelf> {}
+        using System;
+        using EricksonLopez.ValueObjects;
 
         public sealed class GenericVo : IValueObject<GenericVo>
         {
             public GenericVo(int value) {}
+            public bool Equals(GenericVo? other) => other is not null;
         }
         """;
 
@@ -80,10 +77,9 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class ValueObject {}
-
-        public sealed class MyVo : ValueObject
+        public sealed record MyVo : ValueObject
         {
             public string Value { get; }
             internal MyVo(string value) => Value = value;
@@ -99,8 +95,7 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public class NonAbstractVo : IValueObject
         {
@@ -118,12 +113,11 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class SingleValueObject {}
-
-        public sealed class ScalarVo : SingleValueObject
+        public sealed record ScalarVo : SingleValueObject<ScalarVo, int>
         {
-            public ScalarVo(int value) {}
+            public ScalarVo(int value) : base(value) {}
         }
         """;
 
@@ -136,12 +130,11 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class StringValueObject {}
-
-        public sealed class StringVo : StringValueObject
+        public sealed record StringVo : StringValueObject<StringVo>
         {
-            public StringVo(string value) {}
+            public StringVo(string value) : base(value) {}
         }
         """;
 
@@ -154,8 +147,7 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public abstract class AbstractVoWithPublicCtor : IValueObject
         {
@@ -168,12 +160,30 @@ public sealed class ValueObjectConstructorAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_WhenAbstractValueObjectHasInternalOrProtectedInternalConstructor_ReportsDiagnostics()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
+
+        public abstract class AbstractVoBadCtors : IValueObject
+        {
+            internal AbstractVoBadCtors(int a) {}
+            protected internal AbstractVoBadCtors(string b) {}
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().HaveCount(2);
+        diagnostics.Should().OnlyContain(d => d.Id == "ELVO001");
+    }
+
+    [Fact]
     public async Task Analyze_WhenValueObjectHasPrivateConstructor_DoesNotReportDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class ValidVo : IValueObject
         {
@@ -188,22 +198,96 @@ public sealed class ValueObjectConstructorAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_WhenAbstractValueObjectHasProtectedConstructor_DoesNotReportDiagnostic()
+    public async Task Analyze_WhenRecordClassValueObjectHasPrivateConstructor_DoesNotReportFalsePositiveOnCopyCtor()
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.Result;
+        using EricksonLopez.ValueObjects;
 
-        public interface IValueObject {}
-
-        public abstract class BaseVo : IValueObject
+        public sealed record class DepartmentCode : StringValueObject<DepartmentCode>
         {
-            public string Value { get; }
-            protected BaseVo(string value) => Value = value;
+            private DepartmentCode(string value) : base(value) {}
+            public static Result<DepartmentCode> Create(string value) => new DepartmentCode(value);
         }
         """;
 
         var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
         diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Analyze_WhenValueObjectHasStaticReadonlyFieldSynthesizingStaticCtor_DoesNotReportDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.Result;
+        using EricksonLopez.ValueObjects;
+
+        public sealed class TenantId : IValueObject
+        {
+            public static readonly TenantId System = new("SYS");
+            public string Value { get; }
+            private TenantId(string value) => Value = value;
+            public static Result<TenantId> Create(string value) => new TenantId(value);
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Analyze_WhenAbstractValueObjectHasProtectedOrPrivateProtectedConstructor_DoesNotReportDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
+
+        public abstract record BaseVo : ValueObject
+        {
+            public string Value { get; }
+            protected BaseVo(string value) => Value = value;
+            private protected BaseVo(string value, int code) => Value = value;
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Analyze_WhenReadonlyRecordStructHasPrivateConstructor_DoesNotReportFalsePositiveOnImplicitStructCtor()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.Result;
+        using EricksonLopez.ValueObjects;
+
+        public readonly record struct QuantityVo : IValueObject<QuantityVo>
+        {
+            public int Value { get; }
+            private QuantityVo(int value) => Value = value;
+            public static Result<QuantityVo> Create(int value) => new QuantityVo(value);
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Analyze_WhenPositionalRecordHasPublicPrimaryConstructor_ReportsDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
+
+        public sealed record PositionalVo(string Value) : ValueObject;
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().ContainSingle(d => d.Id == "ELVO001" && d.GetMessage().Contains("PositionalVo"));
     }
 
     [Fact]
@@ -224,17 +308,33 @@ public sealed class ValueObjectConstructorAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_WhenThirdPartyTypeNamedValueObjectInDifferentNamespace_DoesNotReportDiagnostic()
+    {
+        var source = """
+        namespace ThirdParty.Legacy;
+
+        public interface IValueObject {}
+        public abstract class ValueObject {}
+
+        public sealed class LegacyDto : ValueObject, IValueObject
+        {
+            public LegacyDto(string name) {}
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Analyze_WhenValueObjectDecoratedWithAttributeHasPublicConstructor_ReportsDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
-        using System;
-
-        [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct)]
-        public sealed class ValueObjectAttribute : Attribute {}
+        using EricksonLopez.ValueObjects;
 
         [ValueObject]
-        public sealed class AttributeDecoratedVo
+        public sealed partial class AttributeDecoratedVo
         {
             public string Value { get; }
             public AttributeDecoratedVo(string value) => Value = value;
@@ -250,13 +350,10 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-        using System;
-
-        [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct)]
-        public sealed class ValueObjectAttribute : Attribute {}
+        using EricksonLopez.ValueObjects;
 
         [ValueObject]
-        public sealed class AttributeDecoratedVo
+        public sealed partial class AttributeDecoratedVo
         {
             public string Value { get; }
             private AttributeDecoratedVo(string value) => Value = value;
@@ -273,23 +370,27 @@ public sealed class ValueObjectConstructorAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
         using EricksonLopez.ValueObjects;
 
         public sealed class ImplicitVo : IValueObject
         {
-            public string Value { get; set; }
+            public string Value { get; set; } = string.Empty;
         }
         """;
 
         var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
         diagnostics.Should().ContainSingle(d => d.Id == "ELVO001" && d.GetMessage().Contains("ImplicitVo"));
     }
+
+    [Fact]
+    public async Task Analyze_WhenCompilationDoesNotReferenceValueObjects_AbortsCleanly()
+    {
+        var source = """
+        namespace SampleNamespace;
+        public sealed class PlainDto { public PlainDto() {} }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerWithoutVoReferencesAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().BeEmpty();
+    }
 }
-
-
-
-
-
-
-

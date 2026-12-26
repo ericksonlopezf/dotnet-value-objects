@@ -11,17 +11,17 @@ namespace EricksonLopez.ValueObjects.Fiscal.Argentina.UnitTests;
 public sealed class CdiTests
 {
     [Theory]
-    [InlineData("99-12345678-1")]
-    [InlineData("99123456781")]
-    [InlineData("99.12345678.1")]
+    [InlineData("87-12345678-3")]
+    [InlineData("87123456783")]
+    [InlineData("87.12345678.3")]
     public void Create_Valid11Digits_Succeeds(string input)
     {
         var result = Cdi.Create(input);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Value.Should().Be("99123456781");
-        result.Value.Formatted.Should().Be("99-12345678-1");
-        result.Value.ToString().Should().Be("99-12345678-1");
+        result.Value.Value.Should().Be("87123456783");
+        result.Value.Formatted.Should().Be("87-12345678-3");
+        result.Value.ToString().Should().Be("87-12345678-3");
     }
 
     [Theory]
@@ -41,6 +41,8 @@ public sealed class CdiTests
     [Theory]
     [InlineData("99-1234567A-1")]
     [InlineData("99-12345678#1")]
+    [InlineData("١٢٣٤٥٦٧٨٩٠١")]
+    [InlineData("１２３４５６７８９０１")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = Cdi.Create(input);
@@ -51,24 +53,24 @@ public sealed class CdiTests
     [Fact]
     public void Cdi_ParseAndTryParse_StringAndSpan()
     {
-        var validStr = "99-12345678-1";
+        var validStr = "87-12345678-3";
         var parsed1 = Cdi.Parse(validStr, System.Globalization.CultureInfo.InvariantCulture);
-        parsed1.Value.Should().Be("99123456781");
+        parsed1.Value.Should().Be("87123456783");
 
         var parsed2 = Cdi.Parse(validStr.AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
-        parsed2.Value.Should().Be("99123456781");
+        parsed2.Value.Should().Be("87123456783");
 
         Cdi.TryParse(validStr, null, out var tryRes1).Should().BeTrue();
-        tryRes1.Value.Should().Be("99123456781");
+        tryRes1.Value.Should().Be("87123456783");
 
         Cdi.TryParse(validStr.AsSpan(), null, out var tryRes2).Should().BeTrue();
-        tryRes2.Value.Should().Be("99123456781");
+        tryRes2.Value.Should().Be("87123456783");
 
         Action invalidParseStr = () => Cdi.Parse("invalid", System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CDI: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CDI value.");
 
         Action invalidParseSpan = () => Cdi.Parse("invalid".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CDI: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CDI value.");
 
         Cdi.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cdi));
@@ -83,9 +85,9 @@ public sealed class CdiTests
     [Fact]
     public void Cdi_ComparisonsAndOperators_Exhaustive()
     {
-        var a = Cdi.Create("99-12345678-1").Value;
-        var aCopy = Cdi.Create("99-12345678-1").Value;
-        var b = Cdi.Create("99-87654321-1").Value;
+        var a = Cdi.Create("87-12345678-3").Value;
+        var aCopy = Cdi.Create("87-12345678-3").Value;
+        var b = Cdi.Create("87-23456789-4").Value;
 
         a.ShouldSatisfyEqualityContract(aCopy, b, (x, y) => x == y, (x, y) => x != y);
         a.ShouldSatisfyComparisonContract(aCopy, b,
@@ -105,7 +107,7 @@ public sealed class CdiTests
         defaultCdi.ToString().Should().Be(string.Empty);
         defaultCdi.CompareTo(defaultCdi).Should().Be(0);
 
-        var initialized = Cdi.Create("99-12345678-1").Value;
+        var initialized = Cdi.Create("87-12345678-3").Value;
         initialized.IsInitialized.Should().BeTrue();
     }
 }

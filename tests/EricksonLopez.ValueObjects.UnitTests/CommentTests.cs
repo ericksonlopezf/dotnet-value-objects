@@ -40,6 +40,20 @@ public sealed class CommentTests
         res.Error.Code.Should().Be("Comment.ControlCharacters");
     }
 
+    [Theory]
+    [InlineData("Safe\u202Ecod.exe")]
+    [InlineData("Zero\u200BWidth")]
+    [InlineData("Format\u200CJoiner")]
+    [InlineData("Unassigned\u0378Char")]
+    [InlineData("Unassigned\u088FChar")]
+    public void Comment_InvisibleUnicode_ReturnsControlCharactersFailure(string input)
+    {
+        var res = Comment.Create(input);
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("Comment.ControlCharacters");
+    }
+
+
     [Fact]
     public void Comment_TooLong_Fails()
     {

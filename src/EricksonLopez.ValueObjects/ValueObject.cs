@@ -1,4 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
+using EricksonLopez.Result;
+
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>

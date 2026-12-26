@@ -1,5 +1,4 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using System.Text.RegularExpressions;
 using EricksonLopez.Result;
 
@@ -10,7 +9,7 @@ namespace EricksonLopez.ValueObjects;
 /// </summary>
 public sealed partial record TimeZoneCode : StringValueObject<TimeZoneCode>
 {
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9/_+ -]{1,119}$")]
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9/_+ -]{1,119}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex TimeZonePattern();
 
     private TimeZoneCode(string value) : base(value) { }

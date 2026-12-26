@@ -54,6 +54,8 @@ public sealed class DetractionAccountTests
     [InlineData("0005112345A")]
     [InlineData("00 51123456")]
     [InlineData("00-05112345")]
+    [InlineData("00١٢٣٤٥٦٧٨٩")]
+    [InlineData("00１２٣٤٥٦７٨٩")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = DetractionAccount.Create(input);
@@ -100,10 +102,10 @@ public sealed class DetractionAccountTests
         tryRes2.AccountNumber.Should().Be(validStr);
 
         Action invalidParseStr = () => DetractionAccount.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid DetractionAccount: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid DetractionAccount value.");
 
         Action invalidParseSpan = () => DetractionAccount.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid DetractionAccount: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid DetractionAccount value.");
 
         DetractionAccount.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(DetractionAccount));

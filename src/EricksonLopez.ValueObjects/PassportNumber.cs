@@ -1,5 +1,4 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using EricksonLopez.Result;
@@ -7,12 +6,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents an international passport identifier.
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 5–20 uppercase alphanumeric characters.</para>
-/// <para><b>Used by:</b> Human Resources, KYC, Travel, CRM, Immigration, Global Identity</para>
+/// Represents an international passport identifier, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 5-20 uppercase alphanumeric characters.
+/// </remarks>
 [SensitiveData(mask: "XXXXXXXXX")]
 [DebuggerDisplay("{" + nameof(ToString) + "()}")]
 public sealed partial record PassportNumber : StringValueObject<PassportNumber>
@@ -22,7 +20,7 @@ public sealed partial record PassportNumber : StringValueObject<PassportNumber>
     /// <inheritdoc/>
     protected override string Mask => "XXXXXXXXX";
 
-    [GeneratedRegex(@"^[A-Z0-9]{5,20}$")]
+    [GeneratedRegex(@"^[A-Z0-9]{5,20}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex PassportPattern();
 
     private PassportNumber(string value) : base(value) { }

@@ -29,7 +29,7 @@ public sealed class CuilTests
 
     [Theory]
     [InlineData("30-65432109-0")]
-    [InlineData("33-65432109-9")]
+    [InlineData("33-65432108-1")]
     [InlineData("34-65432109-6")]
     public void Create_CompanyPrefix_ReturnsInvalidPrefixError(string input)
     {
@@ -65,10 +65,10 @@ public sealed class CuilTests
         tryRes2.Value.Should().Be("20123456786");
 
         Action invalidParseStr = () => Cuil.Parse("30-65432109-0", System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CUIL: '30-65432109-0'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CUIL value.");
 
         Action invalidParseSpan = () => Cuil.Parse("30-65432109-0".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CUIL: '30-65432109-0'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CUIL value.");
 
         Cuil.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cuil));

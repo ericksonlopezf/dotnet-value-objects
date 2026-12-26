@@ -6,10 +6,10 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents a unique employee, staff, or payroll identifier code.
 /// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–40 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
-/// <para><b>Used by:</b> Human Resources, Payroll, Time &amp; Attendance, ERP, Identity</para>
 /// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 1–40 characters, uppercase alphanumeric with separators (<c>. _ / -</c>).</para>
+/// </remarks>
 public sealed record EmployeeCode : StringValueObject<EmployeeCode>
 {
     private EmployeeCode(string value) : base(value) { }

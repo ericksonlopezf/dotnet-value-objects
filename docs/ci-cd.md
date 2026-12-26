@@ -2,112 +2,82 @@
 
 ## 1. Overview & Architecture
 
-The `EricksonLopez.ValueObjects` continuous integration and delivery architecture is automated via GitHub Actions, designed to guarantee zero warnings, full cross-platform compatibility, 100% test pass rate, 100% code coverage, and 100% mutation test score.
+The `EricksonLopez.ValueObjects` continuous integration, compliance, benchmarking, mutation testing, and release delivery pipelines are automated via **11 specialized GitHub Actions workflows** in `.github/workflows/`. All third-party GitHub Actions are pinned to immutable **40-character commit SHAs** for supply-chain security.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Dev as Developer
     participant Git as GitHub Repository
-    participant CI as GitHub Actions (.github/workflows/ci.yml)
-    participant Stryker as Stryker.NET Mutation Runner
-    participant Art as GitHub Artifact Storage
+    participant CI as ci.yml (Build, Test & NativeAOT)
+    participant Gates as Compliance, Benchmark & Stryker PR Gates
+    participant Release as release-please.yml & publish.yml
 
     Dev->>Git: Push / Pull Request (main, develop)
-    Git->>CI: Trigger Build & Test Matrix (Ubuntu & Windows)
-    CI->>CI: Setup .NET 10.0 SDK
-    CI->>CI: dotnet format --verify-no-changes
-    CI->>CI: dotnet restore EricksonLopez.ValueObjects.slnx
-    CI->>CI: dotnet build /warnaserror (Zero Warnings)
-    CI->>CI: dotnet test (Unit & Integration Tests + Coverage)
-    CI->>CI: dotnet run (NativeAOT Smoke Tests)
-    CI->>CI: dotnet pack (NuGet Packaging Validation)
-    CI->>Stryker: Execute dotnet stryker (main / nightly / manual only)
-    Stryker-->>CI: Mutation Results
-    CI->>Art: Upload Coverage Reports (14-day retention)
-    CI->>Art: Upload Stryker HTML Reports (14-day retention)
+    Git->>CI: Trigger reusable dotnet-build-test.yml + aot-smoke-test.yml
+    CI->>CI: Setup .NET 10.0 LTS SDK (ubuntu-latest)
+    CI->>CI: dotnet build --configuration Release (0 warnings)
+    CI->>CI: dotnet test + Coverlet / Codecov / SonarCloud analysis
+    CI->>CI: dotnet publish -r linux-x64 tests/EricksonLopez.ValueObjects.AotSmokeTest (ILC NativeAOT)
+    Git->>Gates: Run repo-compliance.yml, stryker-pr.yml & benchmark-regression-gate.yml
+    Gates-->>Git: Verify architectural rules, targeted mutation score (>= 95%), and latency/allocations
+    Git->>Release: Merge release PR / tag v*.*.*
+    Release->>Release: Verify mutation freshness gate, pack 14 NuGet packages, Sigstore provenance & OIDC NuGet push
 ```
 
 ---
 
-## 2. GitHub Actions Workflows
+## 2. GitHub Actions Workflows Inventory
 
-### 2.1 Workflow: Continuous Integration & Quality Gates (`.github/workflows/ci.yml`)
-
-**Trigger Events**:
-
-| Event | Condition |
-|---|---|
-| `push` | Branches: `main`, `develop` |
-| `pull_request` | Branches: `main`, `develop` |
-| `schedule` | Nightly at 03:00 UTC (`0 3 * * *`) |
-| `workflow_dispatch` | Manual on-demand trigger |
-
-**Operating System Matrix**:
-- `ubuntu-latest` (Linux x64)
-- `windows-latest` (Windows x64)
-- Strategy: `fail-fast: false` (both environments run fully even if one encounters a transient issue).
-
-**Pipeline Steps & Commands**:
-
-| Step | Command / Action | Notes |
+| Workflow File | Triggers | Responsibilities |
 |---|---|---|
-| Checkout | `actions/checkout@v4` (`fetch-depth: 0`) | Preserves full Git commit history |
-| SDK Setup | `actions/setup-dotnet@v4` (`dotnet-version: '10.0.x'`) | Installs .NET 10 SDK |
-| Format Check | `dotnet format --verify-no-changes --verbosity normal` | Enforces `.editorconfig` code style |
-| Restore | `dotnet restore EricksonLopez.ValueObjects.slnx` | Restores all NuGet dependencies |
-| Build | `dotnet build ... --configuration Release --no-restore /warnaserror /p:ContinuousIntegrationBuild=true` | Fails on any compiler warning |
-| Test | `dotnet test ... --configuration Release --no-build --nologo --coverlet --coverlet-output-format opencover` | Runs all test projects; collects Coverlet MTP coverage |
-| NativeAOT Smoke | `dotnet run --project tests/EricksonLopez.ValueObjects.NativeAotTests/... --configuration Release --no-build` | Validates AOT publish/run |
-| NuGet Pack | `dotnet pack ... --configuration Release --no-build` | Validates all 13 packages pack without errors |
-| Mutation Testing | `dotnet tool install -g dotnet-stryker` + `dotnet stryker --config-file stryker-config.json` | **Only on:** `main` push, nightly schedule, or manual dispatch |
-| Upload Coverage | `actions/upload-artifact@v4` → `coverage-reports-{os}` | 14-day retention; `always()` condition |
-| Upload Stryker | `actions/upload-artifact@v4` → `stryker-reports-{os}` | 14-day retention; only when Stryker runs |
+| `.github/workflows/ci.yml` | `push` & `pull_request` (`main`, `develop`) | Orchestrates `.github/workflows/dotnet-build-test.yml` and `.github/workflows/aot-smoke-test.yml`. |
+| `.github/workflows/dotnet-build-test.yml` | `workflow_call` | Restores dependencies, builds the solution in `Release` with warnings-as-errors, executes unit/integration tests across target frameworks, and uploads Codecov + SonarCloud telemetry. |
+| `.github/workflows/aot-smoke-test.yml` | `workflow_call`, `push`, `pull_request`, `workflow_dispatch` | Compiles `tests/EricksonLopez.ValueObjects.AotSmokeTest` with the NativeAOT ILC compiler (`PublishAot=true`, `EnableAotAnalyzer=true`, `EnableTrimAnalyzer=true`) across all 11 AOT-compatible packages and executes the native Linux `x64` binary. |
+| `.github/workflows/repo-compliance.yml` | `push` & `pull_request` (`main`), `workflow_dispatch` | Runs `pwsh ./scripts/verify-compliance.ps1` (licensing, `kebab-case` docs, one-type-per-file, `NoWarn` governance, test symmetry) and validates `dotnet pack --configuration Release`. |
+| `.github/workflows/stryker-pr.yml` | `pull_request` (`main`) | Detects modified packages and runs targeted Stryker.NET differential mutation testing enforcing the minimum break threshold (`>= 95%`). |
+| `.github/workflows/mutation-testing.yml` | Weekly `schedule` (`0 4 * * 1`), `workflow_call`, `workflow_dispatch` | Executes the full per-package Stryker.NET mutation matrix, records `summary-*.json` artifacts via `scripts/record-stryker-result.js`, and publishes the commit status gate on `main`. |
+| `.github/workflows/benchmark-regression-gate.yml` | `pull_request` (`main`, `develop`), `workflow_dispatch` | Executes BenchmarkDotNet and compares mean latency and zero-allocation invariants against `benchmarks/results/baseline.json` via `scripts/verify-benchmark-gate.ps1`. |
+| `.github/workflows/benchmarks.yml` | `push` (`tags: v*`), `workflow_dispatch` | Runs the full BenchmarkDotNet suite on release tags and archives benchmark artifacts. |
+| `.github/workflows/weekly-benchmarks.yml` | Weekly `schedule` (`0 2 * * 0`), `workflow_dispatch` | Scheduled longitudinal performance tracking across `ValueObjectBenchmarks`, `ParsingBenchmarks`, `SerializationBenchmarks`, and `ComparisonBenchmarks`. |
+| `.github/workflows/release-please.yml` | `push` (`main`) | Automates Semantic Versioning PR generation and GitHub release tagging from Conventional Commits. |
+| `.github/workflows/publish.yml` | `push` (`tags: v*.*.*`), `workflow_dispatch` | Verifies mutation gate freshness (`scripts/verify-mutation-gate.js`), signs assemblies with `SNK_KEY`, packs NuGet `.nupkg` + `.snupkg` artifacts, generates Sigstore build provenance attestations, and publishes via NuGet Trusted Publishing (OIDC). |
 
 ---
 
 ## 3. Quality Gates & Thresholds
 
-| Quality Gate | Tool | Configuration | Threshold |
-|---|---|---|:---:|
-| **Code Style** | `dotnet format` | `.editorconfig` | **Zero formatting violations** |
-| **Compiler Warnings** | Roslyn / MSBuild | `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` | **0 Warnings Allowed** |
-| **Line Coverage** | Coverlet | `coverlet.runsettings` | **100%** |
-| **Branch Coverage** | Coverlet | `coverlet.runsettings` | **100%** |
-| **Mutation Score** | Stryker.NET | `stryker-config.json` (`high: 100, low: 98, break: 95`) | **100%** |
-| **Native AOT** | .NET NativeAOT | `IsAotCompatible=true`, `IsTrimmable=true` | **100% Pass** |
-| **NuGet Packaging** | `dotnet pack` | `Directory.Build.props` metadata | **0 pack errors** |
+| Quality Gate | Tool / Mechanism | Enforcement |
+|---|---|---|
+| **Compiler & Analyzer Warnings** | Roslyn (`WarningLevel 5`, `AnalysisLevel=10.0-recommended`) | `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` (**0 warnings**) |
+| **Code Coverage** | Coverlet + Codecov (`.codecov.yml`) | Project target **99%** (±1%), Patch target **90%** |
+| **Mutation Testing** | Stryker.NET (`stryker-*-config.json`) | Break threshold **95%** (`low: 98`, `high: 100`) |
+| **NativeAOT & Trimming** | .NET 10 ILC (`PublishAot=true`) | Zero `IL2026` / `IL3050` warnings + native binary smoke execution |
+| **Repository Compliance** | `scripts/verify-compliance.ps1` | MIT headers, `kebab-case` docs, SourceLink, strong-name & package parity |
 
 ---
 
-## 4. Branch & Release Strategy
-
-### 4.1 Branch Conventions
-
-Based on CI trigger patterns:
-
-| Branch | Purpose | CI Trigger |
-|---|---|---|
-| `main` | Production trunk — merged via approved PR | Push + PR + Nightly schedule |
-| `develop` | Active integration branch for feature aggregation | Push + PR |
-| `feature/*` | New Value Object or feature branches — merge into `develop` | PR trigger |
-| `fix/*` | Bug fix branches — merge into `develop` | PR trigger |
-| `refactor/*` | Refactoring branches — merge into `develop` | PR trigger |
-| `docs/*` | Documentation-only branches | PR trigger |
-
-### 4.2 Release Procedure
-
-1. Update `<VersionPrefix>` in `Directory.Build.props` to the target Semantic Version (e.g., `2.0.0`).
-2. Create a version tag matching the prefix (e.g., `v2.0.0`).
-3. NuGet packages are packed with deterministic symbols (`.snupkg`) and SourceLink via `EmbedUntrackedSources=true`, `IncludeSymbols=true`, `SymbolPackageFormat=snupkg`.
-4. CI validates packaging via `dotnet pack` before the tag is promoted.
-
-### 4.3 Supply Chain Integrity
+## 4. Supply Chain & Release Integrity
 
 | Mechanism | Implementation |
 |---|---|
-| **Deterministic Builds** | `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>` in CI/CD |
-| **Source Link** | `<EmbedUntrackedSources>true</EmbedUntrackedSources>` + `<PublishRepositoryUrl>true</PublishRepositoryUrl>` |
-| **Symbol Packages** | `.snupkg` via `<SymbolPackageFormat>snupkg</SymbolPackageFormat>` |
-| **CPM Pinning** | All dependencies pinned in `Directory.Packages.props` with `CentralPackageTransitivePinningEnabled=true` |
-| **Zero Warnings** | `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` + `AnalysisLevel=latest-recommended` |
+| **40-Char Action SHA Pinning** | Every external `uses:` action in `.github/workflows/*.yml` is pinned to an immutable 40-character commit SHA |
+| **Deterministic Builds & SourceLink** | `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, `<EmbedUntrackedSources>true</EmbedUntrackedSources>` |
+| **Dual Strong-Name Signing** | Local/OSS builds default to `<PublicSign>true</PublicSign>` with the public `.snk` blob; `publish.yml` and CI jobs inject `SNK_KEY` (`PublicSign=false`) and fail closed if `SNK_KEY` is missing during release |
+| **Central Package Management (CPM) & NuGetAudit** | Versions and transitive dependencies pinned in `Directory.Packages.props` (`CentralPackageTransitivePinningEnabled=true`, `NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=low`) |
+| **Dependabot Supply Chain Monitoring** | `.github/dependabot.yml` monitors `nuget` (grouped for `Microsoft.CodeAnalysis*`, `Microsoft.EntityFrameworkCore*`, and test packages) and `github-actions` weekly on Mondays (`open-pull-requests-limit: 10`) |
+| **Compiler Governance (`global.json`)** | SDK pinned to `10.0.100` (`rollForward: latestFeature`), `<LangVersion>14.0</LangVersion>`, `<AnalysisLevel>10.0-recommended</AnalysisLevel>`, and `<ImplicitUsings>disable</ImplicitUsings>` |
+| **Sigstore & NuGet OIDC** | Keyless OIDC provenance attestation (`actions/attest-build-provenance`, verifiable via `gh attestation verify`) and short-lived NuGet Trusted Publishing tokens (`NuGet/login`) |
+
+---
+
+## 5. GitHub Secrets Inventory
+
+Only secrets explicitly referenced via `${{ secrets.* }}` in `.github/workflows/*.yml` are used:
+
+| Secret Name | Referenced In Workflows | Purpose |
+|---|---|---|
+| `SNK_KEY` | `ci.yml`, `dotnet-build-test.yml`, `aot-smoke-test.yml`, `benchmarks.yml`, `benchmark-regression-gate.yml`, `weekly-benchmarks.yml`, `publish.yml` | Base64-encoded Strong-Name RSA private key (`EricksonLopez.snk`) enabling full signing (`PublicSign=false`); mandatory fail-closed in `publish.yml` |
+| `CODECOV_TOKEN` | `ci.yml`, `dotnet-build-test.yml`, `publish.yml` | Uploads OpenCover / Cobertura coverage reports to Codecov |
+| `SONAR_TOKEN` | `ci.yml`, `dotnet-build-test.yml` | Authenticates `dotnet sonarscanner` analysis against SonarCloud |
+| `GITHUB_TOKEN` | `dotnet-build-test.yml` (plus OIDC `id-token: write` in `publish.yml`) | Built-in GitHub Actions token for Sonar PR decoration, Release Please PRs, and Sigstore/NuGet OIDC |

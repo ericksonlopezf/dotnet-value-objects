@@ -96,17 +96,36 @@ public sealed class ForensicAdversarialEvidenceTests
         // Arrange
         var email = Email.Create("erickson@domain.com").Value;
 
-        // Verification 1: ToString() returns raw value for valid roundtrip
+        // Verification 1: ToString() preserves raw canonical Value and satisfies round-trip Parse(ToString(x)) == x
         string stringRep = email.ToString();
         stringRep.Should().Be("erickson@domain.com");
-
-        // Verification 2: Parsing the string representation round-trips to identical email
         var parsed = Email.Parse(stringRep);
-        parsed.Should().Be(email, "Parse(ToString(email)) must round-trip exactly");
+        parsed.Should().Be(email, "Parse(email.ToString()) must round-trip exactly");
 
-        // Verification 3: Masked representation is available via Masked() and ToMaskedString()
+        // Verification 2: Raw email is preserved via .Value and equals ToString()
+        email.Value.Should().Be("erickson@domain.com");
+        email.ToString().Should().Be(email.Value);
+
+        // Verification 3: Masked representation is provided via ToMaskedString() and ToString("M") per ADR-013
         email.Masked().Should().Be("e***@domain.com");
         email.ToMaskedString().Should().Be("e***@domain.com");
+        email.ToString("M").Should().Be("e***@domain.com");
+    }
+
+    [Fact]
+    public void VO_SEC_001_Email_ToString_MasksSensitivePii_WhileValuePreservesRawEmail()
+    {
+        // Arrange
+        var email = Email.Create("erickson@domain.com").Value;
+
+        // Verification 1: Canonical ToString() preserves raw email for IParsable round-trip
+        email.ToString().Should().Be("erickson@domain.com");
+        Email.Parse(email.ToString()).Should().Be(email);
+
+        // Verification 2: Sensitive PII masking per ADR-013 is accessible via ToMaskedString() and ToString("M")
+        email.ToMaskedString().Should().Be("e***@domain.com");
+        email.ToString("M").Should().Be("e***@domain.com");
+        email.Masked().Should().Be("e***@domain.com");
     }
 
     [Fact]

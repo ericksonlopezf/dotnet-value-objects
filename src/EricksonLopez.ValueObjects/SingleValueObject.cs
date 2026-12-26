@@ -45,11 +45,32 @@ public abstract record SingleValueObject<[DynamicallyAccessedMembers(Dynamically
     /// Initializes a new instance of the <see cref="SingleValueObject{TSelf, TValue}"/> class.
     /// </summary>
     /// <param name="value">The underlying value to encapsulate.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
     protected SingleValueObject(TValue value)
     {
         ArgumentNullException.ThrowIfNull(value, nameof(value));
         Value = value;
+    }
+
+    /// <summary>
+    /// Compares two encapsulated values for domain equality. Derived secret or hash value objects may override this method to enforce constant-time comparison.
+    /// </summary>
+    /// <param name="left">The current encapsulated value.</param>
+    /// <param name="right">The other encapsulated value.</param>
+    /// <returns><see langword="true"/> if both values are equal; otherwise, <see langword="false"/>.</returns>
+    protected virtual bool ValueEquals(TValue left, TValue right) =>
+        EqualityComparer<TValue>.Default.Equals(left, right);
+
+    /// <summary>
+    /// Determines whether the current instance is equal to another <see cref="SingleValueObject{TSelf, TValue}"/> of the exact same runtime contract.
+    /// </summary>
+    /// <param name="other">The other value object to compare with this instance.</param>
+    /// <returns><see langword="true"/> if both instances have identical runtime contracts and equal values; otherwise, <see langword="false"/>.</returns>
+    public virtual bool Equals(SingleValueObject<TSelf, TValue>? other)
+    {
+        if (other is null) return false;
+        if (ReferenceEquals(this, other)) return true;
+        return EqualityContract == other.EqualityContract && ValueEquals(Value, other.Value);
     }
 
     /// <summary>
@@ -61,38 +82,40 @@ public abstract record SingleValueObject<[DynamicallyAccessedMembers(Dynamically
     {
         if (other is null) return false;
         if (ReferenceEquals(this, other)) return true;
-        return EqualityComparer<TValue>.Default.Equals(Value, other.Value);
+        return EqualityContract == other.EqualityContract && ValueEquals(Value, other.Value);
     }
 
     /// <inheritdoc/>
     public override int GetHashCode() => EqualityComparer<TValue>.Default.GetHashCode(Value);
 
     /// <summary>
-    /// Compares the current instance with another instance of the same type.
+    /// Compares the current instance with another instance of the same type using deterministic ordinal ordering for strings and zero-boxing generic comparison for value types.
     /// </summary>
     /// <param name="other">The other value object to compare with this instance.</param>
     /// <returns>A value indicating the relative order of the instances being compared.</returns>
-    /// <exception cref="NotSupportedException">The underlying type <typeparamref name="TValue"/> does not implement <see cref="IComparable{T}"/> or <see cref="IComparable"/></exception>
-    public int CompareTo(TSelf? other)
+    /// <exception cref="NotSupportedException">The underlying type <typeparamref name="TValue"/> does not implement <see cref="IComparable{T}"/> or <see cref="IComparable"/>.</exception>
+    public virtual int CompareTo(TSelf? other)
     {
         if (other is null) return 1;
         if (ReferenceEquals(this, other)) return 0;
 
-        if (Value is IComparable<TValue> comparable)
+        if (Value is string leftStr && other.Value is string rightStr)
         {
-            return comparable.CompareTo(other.Value);
+            return string.CompareOrdinal(leftStr, rightStr);
         }
 
-        if (Value is IComparable nonGenericComparable)
+        try
         {
-            return nonGenericComparable.CompareTo(other.Value);
+            return Comparer<TValue>.Default.Compare(Value, other.Value);
         }
-
-        throw new NotSupportedException($"Underlying type '{typeof(TValue).FullName}' does not implement IComparable.");
+        catch (ArgumentException) when (Value is not IComparable<TValue> && Value is not IComparable)
+        {
+            throw new NotSupportedException($"Underlying type '{typeof(TValue).FullName}' does not implement IComparable.");
+        }
     }
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <typeparamref name="TSelf"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <typeparamref name="TSelf"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null) return 1;
@@ -158,7 +181,7 @@ public abstract record SingleValueObject<[DynamicallyAccessedMembers(Dynamically
     /// </summary>
     /// <param name="valueObject">The value object to extract the value from.</param>
     /// <returns>The underlying wrapped value.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="valueObject"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="valueObject"/> is <see langword="null"/>.</exception>
     public static explicit operator TValue(SingleValueObject<TSelf, TValue> valueObject) =>
         valueObject is not null ? valueObject.Value : throw new ArgumentNullException(nameof(valueObject));
 }

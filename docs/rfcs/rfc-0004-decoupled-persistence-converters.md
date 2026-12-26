@@ -21,8 +21,8 @@ In Clean Architecture and Domain-Driven Design, the Domain layer must remain pur
 
 ## 3. Specification
 
-1. **EF Core 10**: Exposes `modelBuilder.ConfigureDomainValueObjects()` that scans and automatically registers `ValueConverter<TModel, TProvider>` for all domain primitives without runtime reflection.
-2. **Dapper**: Exposes `DapperValueObjectRegistry.RegisterAll()` that registers strongly typed `SqlMapper.TypeHandler<T>` instances for all core and fiscal types.
+1. **EF Core 10**: Exposes `configurationBuilder.ConfigureDomainValueObjects()` on `ModelConfigurationBuilder` (inside `ConfigureConventions`) to pre-register reflection-free `ValueConverter<TModel, TProvider>` and `ValueObjectValueComparer<T>` mappings for all Core scalar, struct, and string-backed Value Objects.
+2. **Dapper**: Exposes `ValueObjectTypeHandlers.RegisterAll()` (plus explicit `ValueObjectTypeHandler.RegisterStruct` / `RegisterString` / `Register` overloads) to register strongly typed `SqlMapper.TypeHandler<T>` adapters without runtime reflection.
 
 ---
 

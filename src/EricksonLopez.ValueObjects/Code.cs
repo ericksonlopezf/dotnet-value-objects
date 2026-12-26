@@ -7,25 +7,19 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents a generic entity code — an uppercase alphanumeric identifier with separators.
 /// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–60 characters, uppercase alphanumeric with <c>. _ / -</c> separators
-/// (code pattern). Stored uppercase.</para>
-/// <para><b>Used by:</b> ERP, Inventory, POS, SaaS, Property Management, Financial</para>
-///
-/// <para><b>⚠️ Usage guidance (read before using):</b> <c>Code</c> is a deliberately generic VO
-/// for domain concepts where the ubiquitous language uses the word "code" without further specificity
-/// (e.g., a department code, a category code, a warehouse location code).</para>
-///
-/// <para>If your domain concept has a more specific name, prefer a purpose-built VO:
+/// </summary>
+/// <remarks>
+/// <para>Validation rules: required, 1–60 characters, uppercase alphanumeric with <c>. _ / -</c> separators (code pattern), stored uppercase.</para>
+/// <para>Usage guidance: <c>Code</c> is a deliberately generic Value Object for domain concepts where the ubiquitous language uses the word "code" without further specificity (such as a department code, category code, or warehouse location code).</para>
+/// <para>If your domain concept has a more specific name, prefer a purpose-built Value Object:
 /// <list type="bullet">
 ///   <item><see cref="SKU"/> — product stock-keeping unit</item>
 ///   <item><see cref="TenantCode"/> — multi-tenant identifier</item>
 ///   <item><see cref="DocumentNumber"/> — numbered document</item>
 ///   <item><see cref="ReferenceNumber"/> — internal reference</item>
 /// </list>
-/// Using <c>Code</c> when a more specific VO exists weakens the Ubiquitous Language.
-/// Only use <c>Code</c> when the concept genuinely crosses multiple domains with no specific semantic.</para>
-/// </summary>
+/// Only use <c>Code</c> when the concept genuinely spans multiple domains without a more specific type.</para>
+/// </remarks>
 public sealed record Code : StringValueObject<Code>
 {
     private Code(string value) : base(value) { }

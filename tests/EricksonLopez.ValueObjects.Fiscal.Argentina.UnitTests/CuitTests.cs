@@ -19,9 +19,9 @@ public sealed class CuitTests
     [InlineData("20123456786", 20, "12345678", 6, true, false)]
     [InlineData("23-12345678-5", 23, "12345678", 5, true, false)]
     [InlineData("24-12345678-1", 24, "12345678", 1, true, false)]
-    [InlineData("33-65432109-9", 33, "65432109", 9, false, true)]
+    [InlineData("33-65432108-1", 33, "65432108", 1, false, true)]
     [InlineData("34-65432109-6", 34, "65432109", 6, false, true)]
-    [InlineData("20-00000001-9", 20, "00000001", 9, true, false)] // Remainder 1 -> DV 9
+    [InlineData("23-00000001-9", 23, "00000001", 9, true, false)] // Reassigned prefix 23 for DNI 00000001
     public void Create_ValidCuit_ExtractsAllProperties(
         string input,
         int expectedPrefix,
@@ -48,13 +48,15 @@ public sealed class CuitTests
         // Remainder 0 -> 0
         Cuit.CalculateVerificationDigit("3065432109".AsSpan()).Should().Be(0);
 
-        // Remainder 1 -> 9
-        Cuit.CalculateVerificationDigit("2000000001".AsSpan()).Should().Be(9);
+        // Remainder 1 -> throws ArgumentException (requires ARCA prefix reassignment 23/33)
+        Action remOne = () => Cuit.CalculateVerificationDigit("2000000001".AsSpan());
+        remOne.Should().Throw<ArgumentException>();
     }
 
     [Theory]
     [InlineData("20-12345678-0")] // Wrong DV
     [InlineData("20-12345678-5")] // Wrong DV
+    [InlineData("20-00000001-9")] // Remainder 1 impossible without prefix 23 reassignment
     public void Create_InvalidVerificationDigit_ReturnsError(string input)
     {
         var result = Cuit.Create(input);
@@ -90,6 +92,8 @@ public sealed class CuitTests
     [InlineData("20-1234567A-6")]
     [InlineData("20-12345678#6")]
     [InlineData("20 12345678 6")]
+    [InlineData("٢٠١٢٣٤٥٦٧٨٩")]
+    [InlineData("２０１٢٣٤٥٦７８٩")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = Cuit.Create(input);
@@ -114,10 +118,10 @@ public sealed class CuitTests
         tryRes2.Value.Should().Be("20123456786");
 
         Action invalidParseStr = () => Cuit.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CUIT: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CUIT value.");
 
         Action invalidParseSpan = () => Cuit.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CUIT: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CUIT value.");
 
         Cuit.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cuit));

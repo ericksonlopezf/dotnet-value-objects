@@ -44,6 +44,8 @@ public sealed class CiiuCodeTests
     [InlineData("62 1")]
     [InlineData("ABCD")]
     [InlineData("62-1")]
+    [InlineData("٦٢٠١")]
+    [InlineData("６２０１")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = CiiuCode.Create(input);
@@ -83,10 +85,10 @@ public sealed class CiiuCodeTests
         tryRes2.Code.Should().Be("6201");
 
         Action invalidParseStr = () => CiiuCode.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CIIU code: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("The CIIU economic activity code must contain exactly 4 numeric digits.");
 
         Action invalidParseSpan = () => CiiuCode.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CIIU code: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("The CIIU economic activity code must contain exactly 4 numeric digits.");
 
         CiiuCode.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(CiiuCode));

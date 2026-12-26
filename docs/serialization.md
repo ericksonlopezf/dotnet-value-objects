@@ -13,6 +13,11 @@
 
 ---
 
-## 2. Zero Reflection & Trim Safety
+## 2. Explicit Pre-Registration vs. Dynamic Reflection Fallback (`Partial` AOT)
 
-All converters use direct property access and factory methods (`Create`) rather than dynamic reflection. This guarantees 100% compatibility with NativeAOT compiler trimming (`EnableTrimAnalyzer=true`).
+`EricksonLopez.ValueObjects.Serialization.Json` operates in two distinct modes depending on how converters are registered:
+
+- **Pre-registered & explicit converters (`Full` AOT / trim-safe)**: Built-in converters for all core Value Objects (such as `Money`, `Email`, `CountryCode`, `DateRange`, `PhysicalDimensions`, and `TimeRange`), as well as custom Value Objects explicitly registered via `RegisterConverter<T>()`, `RegisterSingleValueConverter<TSelf, TValue>(...)`, or `RegisterParsableConverter<T>()`, execute via direct property access and statically typed delegates with zero runtime reflection.
+- **Dynamic fallback for un-registered custom Value Objects (`Partial` AOT — `[RequiresDynamicCode]` / `[RequiresUnreferencedCode]`)**: If `ValueObjectJsonConverterFactory` encounters an un-registered `IValueObject<TSelf>` or `ISingleValueObject<TSelf, TValue>` at runtime, `CreateConverter` falls back to `Type.MakeGenericType(...)` and reflection (`GetMethod`, `GetProperty`, `Activator.CreateInstance`), which is unsafe under `PublishAot=true` and `PublishTrimmed=true`.
+
+> **Native AOT Guidance**: Always register custom Value Objects explicitly using `RegisterSingleValueConverter<TSelf, TValue>()`, `RegisterParsableConverter<T>()`, or `RegisterConverter<T>()` during startup—or configure source-generated `JsonSerializerContext`—before deploying with `PublishAot=true`.

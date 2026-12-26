@@ -44,9 +44,15 @@ dotnet add package EricksonLopez.ValueObjects.EntityFrameworkCore
 ```
 
 ```csharp
-protected override void OnModelCreating(ModelBuilder modelBuilder)
+using EricksonLopez.ValueObjects.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+public sealed class AppDbContext : DbContext
 {
-    // Map all domain Value Objects to primitive columns automatically
-    modelBuilder.ConfigureDomainValueObjects();
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Pre-register zero-reflection ValueConverters and ValueComparers for all Core scalar Value Objects
+        configurationBuilder.ConfigureDomainValueObjects();
+    }
 }
 ```

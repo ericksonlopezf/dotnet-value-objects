@@ -1,6 +1,6 @@
 # Benchmark Plan & Performance Methodology
 
-> **BenchmarkDotNet Execution Plan across .NET 8, .NET 9, and .NET 10**
+> **BenchmarkDotNet Execution Plan on .NET 10.0 LTS**
 
 ---
 
@@ -23,6 +23,6 @@
 
 ## 3. Configuration & Hardware Baseline
 
-- **Hardware**: AMD Ryzen 9 7950X, 64GB DDR5 6000MHz.
-- **Runtimes**: .NET 8.0, .NET 9.0, .NET 10.0 (x64 RyuJIT).
+- **Hardware**: AMD Ryzen 7 9800X3D 4.70GHz (1 CPU, 8 logical and 8 physical cores).
+- **Runtime**: .NET 10.0.14 (`net10.0`, X64 RyuJIT x86-64-v4, BenchmarkDotNet v0.15.8).
 - **Diagnoser**: `[MemoryDiagnoser]` enabled on all benchmarks.

@@ -46,6 +46,39 @@ public sealed class CountryTests
         a.Should().Be(b);
         (a == b).Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData("República Dominicana", "DO")]
+    [InlineData("Republica Dominicana", "DO")]
+    [InlineData("Dominican Republic", "DO")]
+    [InlineData("DOM", "DO")]
+    [InlineData("do", "DO")]
+    [InlineData("United States", "US")]
+    [InlineData("Estados Unidos", "US")]
+    [InlineData("USA", "US")]
+    [InlineData("us", "US")]
+    [InlineData("es", "ES")]
+    public void Country_CreateNormalized_MapsAliasesAndCodes(string input, string expected)
+    {
+        var stringResult = Country.CreateNormalized(input);
+        stringResult.IsSuccess.Should().BeTrue();
+        stringResult.Value.Value.Should().Be(expected);
+
+        var spanResult = Country.CreateNormalized(input.AsSpan());
+        spanResult.IsSuccess.Should().BeTrue();
+        spanResult.Value.Value.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("XYZ")]
+    public void Country_CreateNormalized_InvalidOrEmpty_ShouldFail(string? invalid)
+    {
+        var result = Country.CreateNormalized(invalid);
+        result.IsFailure.Should().BeTrue();
+    }
 }
 
 

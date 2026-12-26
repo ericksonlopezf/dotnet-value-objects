@@ -81,10 +81,7 @@ public sealed class BusinessDateTests
             .WithMessage("*Object is not a BusinessDate*")
             .WithParameterName("obj");
 
-        Action actNull = () => ((IComparable)d1).CompareTo(null);
-        actNull.Should().Throw<ArgumentException>()
-            .WithMessage("*Object is not a BusinessDate*")
-            .WithParameterName("obj");
+        ((IComparable)d1).CompareTo(null).Should().BePositive();
     }
 
     [Fact]

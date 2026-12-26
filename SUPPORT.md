@@ -12,8 +12,8 @@ Before filing an issue, please consult the official documentation in `/docs/`:
 - [Corporate Value Objects Design](docs/corporate-value-objects-design.md): Invariant catalog and Fowler Money arithmetic.
 - [Fiscal Architecture Specification](docs/fiscal-architecture-specification.md): Complete regulatory guide for LATAM fiscal packages (DO, MX, AR, CL, CO, PE).
 - [NuGet Package Catalog](docs/nuget-packages.md): Target frameworks, dependencies, and public API surface.
-- [Architecture Decision Records (ADRs)](docs/adr/README.md): Formal design decisions and rejections.
-- [Sample Projects](samples/EricksonLopez.ValueObjects.Samples/): 11 progressive learning levels from conceptual overview to enterprise domain services.
+- [Architecture Decision Records (ADRs)](docs/adr/readme.md): Formal design decisions and rejections.
+- [Sample Projects](samples/EricksonLopez.ValueObjects.Samples/): 12 progressive learning levels (`Level00` through `Level11`) from conceptual overview to enterprise domain services.
 
 ---
 

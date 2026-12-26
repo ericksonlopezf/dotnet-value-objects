@@ -56,17 +56,14 @@ public sealed class TaxRateTests
         t1.IsExempt.Should().BeFalse();
         TaxRate.Exempt.IsExempt.Should().BeTrue();
         t1.AsFraction.Should().Be(0.1m);
-        default(TaxRate).ToString().Should().Be("0%");
+        default(TaxRate).ToString().Should().Be(string.Empty);
 
         Action tInvalid = () => t1.CompareTo("not-a-taxrate");
         tInvalid.Should().Throw<ArgumentException>()
             .WithMessage("Object is not a TaxRate*")
             .WithParameterName("obj");
 
-        Action tNull = () => ((IComparable)t1).CompareTo(null);
-        tNull.Should().Throw<ArgumentException>()
-            .WithMessage("Object is not a TaxRate*")
-            .WithParameterName("obj");
+        ((IComparable)t1).CompareTo(null).Should().BePositive();
 
         var failRate = TaxRate.Create(-5m);
         failRate.IsFailure.Should().BeTrue();

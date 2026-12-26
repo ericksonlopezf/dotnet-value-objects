@@ -1,6 +1,6 @@
 # NuGet Packages Catalog
 
-> **Detailed Installation & Metadata for all 13 NuGet Packages**
+> **Detailed Installation & Metadata for all 14 NuGet Packages**
 
 ---
 
@@ -27,4 +27,7 @@ dotnet add package EricksonLopez.ValueObjects.DomainPrimitives
 # Analyzers & Generators
 dotnet add package EricksonLopez.ValueObjects.Analyzers
 dotnet add package EricksonLopez.ValueObjects.Generators
+
+# Property-Based Testing (FsCheck Arbitraries & Shrinkers)
+dotnet add package EricksonLopez.ValueObjects.Testing
 ```

@@ -13,7 +13,7 @@ public sealed class CvuTests
 {
     [Theory]
     [InlineData("0000001700000001234565", "00000017", "00000001234565")]
-    [InlineData("0000000000000000000000", "00000000", "00000000000000")]
+    [InlineData("0000001700000000000017", "00000017", "00000000000017")]
     public void Create_ValidCvu_ExtractsProperties(
         string input,
         string expectedPsp,
@@ -65,10 +65,10 @@ public sealed class CvuTests
         tryRes2.Value.Should().Be(validStr);
 
         Action invalidParseStr = () => Cvu.Parse("0720000700000001234565", System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CVU: '0720000700000001234565'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CVU value.");
 
         Action invalidParseSpan = () => Cvu.Parse("0720000700000001234565".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CVU: '0720000700000001234565'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CVU value.");
 
         Cvu.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cvu));
@@ -105,8 +105,8 @@ public sealed class CvuTests
     [Fact]
     public void Cvu_ComparisonsAndOperators_Exhaustive()
     {
-        var a = Cvu.Create("0000000000000000000000").Value;
-        var aCopy = Cvu.Create("0000000000000000000000").Value;
+        var a = Cvu.Create("0000001700000000000017").Value;
+        var aCopy = Cvu.Create("0000001700000000000017").Value;
         var b = Cvu.Create("0000001700000001234565").Value;
 
         a.ShouldSatisfyEqualityContract(aCopy, b, (x, y) => x == y, (x, y) => x != y);
@@ -120,17 +120,17 @@ public sealed class CvuTests
     [Fact]
     public void Utf8Parsing_WorksCorrectly()
     {
-        var cvu = Cvu.Parse("0000000000000000000000"u8);
-        cvu.Value.Should().Be("0000000000000000000000");
-        Cvu.TryParse("0000000000000000000000"u8, null, out var parsed).Should().BeTrue();
-        parsed.Value.Should().Be("0000000000000000000000");
+        var cvu = Cvu.Parse("0000001700000001234565"u8);
+        cvu.Value.Should().Be("0000001700000001234565");
+        Cvu.TryParse("0000001700000001234565"u8, null, out var parsed).Should().BeTrue();
+        parsed.Value.Should().Be("0000001700000001234565");
         Cvu.TryParse("invalid"u8, null, out _).Should().BeFalse();
         Cvu.TryParse(new byte[100], null, out _).Should().BeFalse();
         Cvu.TryParse(new byte[65], null, out _).Should().BeFalse();
 
-        byte[] padded = Encoding.UTF8.GetBytes("0000000000000000000000".PadRight(64, ' '));
+        byte[] padded = Encoding.UTF8.GetBytes("0000001700000001234565".PadRight(64, ' '));
         Cvu.TryParse(padded, null, out var tryPadded).Should().BeTrue();
-        tryPadded.Value.Should().Be("0000000000000000000000");
+        tryPadded.Value.Should().Be("0000001700000001234565");
 
         Action actInvalid = () => Cvu.Parse("invalid"u8);
         actInvalid.Should().Throw<FormatException>();

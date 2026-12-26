@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
-namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
-
-using System;
-using EricksonLopez.ValueObjects;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
 
 /// <summary>
 /// Provides an Entity Framework Core <see cref="ValueConverter{TModel, TProvider}"/> for <see cref="Email"/>.
@@ -15,9 +13,11 @@ public sealed class EmailValueConverter : ValueConverter<Email, string>
     /// </summary>
     public EmailValueConverter()
         : base(
-            email => email.Value,
-            value => Email.Create(value).Value)
+            email => CoreValueObjectFactories.EnsureInitialized(email, email.IsInitialized, email.Value),
+            value => HydrateEmail(value))
     {
     }
-}
 
+    private static Email HydrateEmail(string value) =>
+        CoreValueObjectFactories.Hydrate(value, static raw => Email.Create(raw));
+}

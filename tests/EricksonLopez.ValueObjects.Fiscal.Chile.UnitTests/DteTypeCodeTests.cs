@@ -151,6 +151,25 @@ public sealed class DteTypeCodeTests
         DteTypeCode.TryParse("999".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(DteTypeCode));
     }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = DteTypeCode.Create("33 - Invalid Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("DteTypeCode.InvalidDescription");
+
+        var emptySep = DteTypeCode.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(DteTypeCode).ToString().Should().Be(string.Empty);
+        default(DteTypeCode).IsInitialized.Should().BeFalse();
+        DteTypeCode.ElectronicInvoice.IsInitialized.Should().BeTrue();
+    }
 }
 
 

@@ -18,6 +18,7 @@
     <Project Path="src/EricksonLopez.ValueObjects.Serialization.Json/EricksonLopez.ValueObjects.Serialization.Json.csproj" />
     <Project Path="src/EricksonLopez.ValueObjects.EntityFrameworkCore/EricksonLopez.ValueObjects.EntityFrameworkCore.csproj" />
     <Project Path="src/EricksonLopez.ValueObjects.DomainPrimitives/EricksonLopez.ValueObjects.DomainPrimitives.csproj" />
+    <Project Path="src/EricksonLopez.ValueObjects.Testing/EricksonLopez.ValueObjects.Testing.csproj" />
     <Project Path="src/EricksonLopez.ValueObjects/EricksonLopez.ValueObjects.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -33,6 +34,7 @@
     <Project Path="tests/EricksonLopez.ValueObjects.Analyzers.UnitTests/EricksonLopez.ValueObjects.Analyzers.UnitTests.csproj" />
     <Project Path="tests/EricksonLopez.ValueObjects.EntityFrameworkCore.IntegrationTests/EricksonLopez.ValueObjects.EntityFrameworkCore.IntegrationTests.csproj" />
     <Project Path="tests/EricksonLopez.ValueObjects.DomainPrimitives.UnitTests/EricksonLopez.ValueObjects.DomainPrimitives.UnitTests.csproj" />
+    <Project Path="tests/EricksonLopez.ValueObjects.Testing.UnitTests/EricksonLopez.ValueObjects.Testing.UnitTests.csproj" />
     <Project Path="tests/EricksonLopez.ValueObjects.UnitTests/EricksonLopez.ValueObjects.UnitTests.csproj" />
     <Project Path="tests/EricksonLopez.ValueObjects.AotSmokeTest/EricksonLopez.ValueObjects.AotSmokeTest.csproj" />
   </Folder>

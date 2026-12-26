@@ -40,7 +40,7 @@ public sealed class CurrencyCodeTests
     [InlineData("OMR", 3)]
     [InlineData("CLF", 4)]
     [InlineData("UYW", 4)]
-    [InlineData("AAA", 2)] // Unknown ISO code defaults to 2
+    [InlineData("XXX", 2)] // ISO 4217 special no-currency code defaults to 2
     public void CurrencyCode_DecimalPlaces_Lookup(string code, int expectedDecimals)
     {
         var currency = CurrencyCode.Create(code).Value;
@@ -59,7 +59,7 @@ public sealed class CurrencyCodeTests
         CurrencyCode.Create("JPY").Value.DecimalPlaces.Should().Be(0);
         CurrencyCode.Create("KMF").Value.DecimalPlaces.Should().Be(0);
         CurrencyCode.Create("KRW").Value.DecimalPlaces.Should().Be(0);
-        CurrencyCode.Create("MGA").Value.DecimalPlaces.Should().Be(0);
+        CurrencyCode.Create("MGA").Value.DecimalPlaces.Should().Be(2);
         CurrencyCode.Create("PYG").Value.DecimalPlaces.Should().Be(0);
         CurrencyCode.Create("RWF").Value.DecimalPlaces.Should().Be(0);
         CurrencyCode.Create("UGX").Value.DecimalPlaces.Should().Be(0);

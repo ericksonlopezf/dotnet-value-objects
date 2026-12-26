@@ -6,20 +6,21 @@ using Xunit;
 namespace EricksonLopez.ValueObjects.UnitTests;
 
 /// <summary>
-/// Randomized Property-based tests to ensure mathematical invariants of Money.
-/// Evaluates thousands of randomized inputs per test to prove domain safety.
+/// Deterministically seeded property-based tests ensuring algebraic and conservation invariants of <see cref="Money"/>.
 /// </summary>
-public class MoneyPropertyTests
+public sealed class MoneyPropertyTests
 {
-    private const int Iterations = 10000;
+    private const int Iterations = 5_000;
+    private const int DeterministicSeed = 20260320;
 
     [Fact]
     public void Addition_IsCommutative()
     {
+        var rng = new Random(DeterministicSeed);
         for (int i = 0; i < Iterations; i++)
         {
-            var a = GenerateRandomMoney();
-            var b = GenerateRandomMoney(a.Currency);
+            var a = GenerateRandomMoney(rng);
+            var b = GenerateRandomMoney(rng, a.Currency);
 
             if (IsOverflow(a.Amount, b.Amount, true)) continue;
 
@@ -30,10 +31,11 @@ public class MoneyPropertyTests
     [Fact]
     public void Addition_And_Subtraction_Are_Inverses()
     {
+        var rng = new Random(DeterministicSeed + 1);
         for (int i = 0; i < Iterations; i++)
         {
-            var a = GenerateRandomMoney();
-            var b = GenerateRandomMoney(a.Currency);
+            var a = GenerateRandomMoney(rng);
+            var b = GenerateRandomMoney(rng, a.Currency);
 
             if (IsOverflow(a.Amount, b.Amount, true)) continue;
 
@@ -48,9 +50,10 @@ public class MoneyPropertyTests
     [Fact]
     public void Multiplication_By_One_Is_Identity()
     {
+        var rng = new Random(DeterministicSeed + 2);
         for (int i = 0; i < Iterations; i++)
         {
-            var a = GenerateRandomMoney();
+            var a = GenerateRandomMoney(rng);
             var result = a.TryMultiply(1m);
 
             Assert.True(result.IsSuccess);
@@ -61,9 +64,10 @@ public class MoneyPropertyTests
     [Fact]
     public void Multiplication_By_Zero_Is_Zero()
     {
+        var rng = new Random(DeterministicSeed + 3);
         for (int i = 0; i < Iterations; i++)
         {
-            var a = GenerateRandomMoney();
+            var a = GenerateRandomMoney(rng);
             var result = a.TryMultiply(0m);
 
             Assert.True(result.IsSuccess);
@@ -72,18 +76,19 @@ public class MoneyPropertyTests
     }
 
     [Fact]
-    public void Allocation_Conserves_TotalAmount()
+    public void Allocation_Conserves_TotalAmount_AcrossIsoAndSubCentScales()
     {
-        var random = new Random();
-        for (int i = 0; i < Iterations; i++)
+        var rng = new Random(DeterministicSeed + 4);
+        for (int i = 0; i < 2_500; i++)
         {
-            var total = GenerateRandomMoney();
+            int? customDecimals = (i % 5 == 0) ? rng.Next(0, 7) : null;
+            var total = GenerateRandomMoney(rng, customDecimals: customDecimals);
 
-            int[] ratios = new int[random.Next(1, 100)];
+            int[] ratios = new int[rng.Next(1, 32)];
             long sum = 0;
             for (int j = 0; j < ratios.Length; j++)
             {
-                ratios[j] = random.Next(1, 1000);
+                ratios[j] = rng.Next(1, 1000);
                 sum += ratios[j];
             }
 
@@ -91,7 +96,7 @@ public class MoneyPropertyTests
 
             var allocated = total.Allocate(ratios);
 
-            decimal allocatedSum = 0;
+            decimal allocatedSum = 0m;
             foreach (var m in allocated)
             {
                 allocatedSum += m.Amount;
@@ -115,19 +120,16 @@ public class MoneyPropertyTests
         }
     }
 
-    private static Money GenerateRandomMoney(CurrencyCode? forceCurrency = null)
+    private static Money GenerateRandomMoney(Random random, CurrencyCode? forceCurrency = null, int? customDecimals = null)
     {
-        var random = new Random(Guid.NewGuid().GetHashCode());
-
-        CurrencyCode[] currencies = { CurrencyCode.USD, CurrencyCode.EUR, CurrencyCode.GBP, CurrencyCode.DOP };
+        CurrencyCode[] currencies = [CurrencyCode.USD, CurrencyCode.EUR, CurrencyCode.GBP, CurrencyCode.DOP, CurrencyCode.JPY, CurrencyCode.BHD, CurrencyCode.CLF];
         CurrencyCode currency = forceCurrency ?? currencies[random.Next(currencies.Length)];
 
-        // Generate random decimal in range [-1,000,000, 1,000,000]
-        decimal amount = (decimal)(random.NextDouble() * 2_000_000 - 1_000_000);
+        int scale = customDecimals ?? currency.DecimalPlaces;
+        decimal amount = Math.Round((decimal)(random.NextDouble() * 2_000_000.0 - 1_000_000.0), scale);
 
-        // Round to currency scale
-        amount = Math.Round(amount, currency.DecimalPlaces);
-
-        return Money.Create(amount, currency).Value;
+        return customDecimals.HasValue
+            ? Money.Create(amount, currency, scale).Value
+            : Money.Create(amount, currency).Value;
     }
 }

@@ -9,12 +9,10 @@ namespace EricksonLopez.ValueObjects;
 /// Represents a discrete, non-negative integer quantity.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>Caution on Value Type Defaults:</b> As a value type (<c>readonly record struct</c>), C# permits
+/// Caution on value type defaults: as a value type (<c>readonly record struct</c>), C# permits
 /// uninitialized instances via <c>default(Quantity)</c>. In an uninitialized instance, <see cref="Value"/>
 /// defaults to 0. While 0 is technically non-negative, always favor explicit creation via <see cref="Create(int)"/>
 /// or <see cref="Zero"/> for clear domain intent.
-/// </para>
 /// </remarks>
 public readonly record struct Quantity : IValueObject<Quantity>, IComparable<Quantity>, IComparable, IParsable<Quantity>, ISpanParsable<Quantity>, IFormattable, ISpanFormattable
 {
@@ -25,7 +23,18 @@ public readonly record struct Quantity : IValueObject<Quantity>, IComparable<Qua
     /// </summary>
     public int Value { get; }
 
-    private Quantity(int value) => Value = value;
+    private readonly bool _isInitialized;
+
+    /// <summary>
+    /// Gets a value indicating whether this <see cref="Quantity"/> instance was initialized through a factory rather than <c>default(Quantity)</c>.
+    /// </summary>
+    public bool IsInitialized => _isInitialized;
+
+    private Quantity(int value)
+    {
+        Value = value;
+        _isInitialized = true;
+    }
 
     /// <summary>
     /// Creates a validated <see cref="Quantity"/> instance from a non-negative integer value.
@@ -95,12 +104,29 @@ public readonly record struct Quantity : IValueObject<Quantity>, IComparable<Qua
     /// </summary>
     /// <param name="other">The other quantity to compare against.</param>
     /// <returns>A value indicating the relative order of the quantities being compared.</returns>
-    public int CompareTo(Quantity other) => Value.CompareTo(other.Value);
+    public int CompareTo(Quantity other)
+    {
+        if (!_isInitialized)
+        {
+            return other._isInitialized ? -1 : 0;
+        }
+
+        if (!other._isInitialized)
+        {
+            return 1;
+        }
+
+        return Value.CompareTo(other.Value);
+    }
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="Quantity"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="Quantity"/>.</exception>
     public int CompareTo(object? obj) =>
-        obj is Quantity other ? CompareTo(other) : throw new ArgumentException("Object is not a Quantity", nameof(obj));
+        obj is null
+            ? 1
+            : obj is Quantity other
+                ? CompareTo(other)
+                : throw new ArgumentException("Object is not a Quantity", nameof(obj));
 
     /// <summary>
     /// Determines whether the left quantity is less than the right quantity.
@@ -151,7 +177,8 @@ public readonly record struct Quantity : IValueObject<Quantity>, IComparable<Qua
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="Quantity"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid quantity format</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid quantity format.</exception>
     public static Quantity Parse(string s, IFormatProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -194,7 +221,7 @@ public readonly record struct Quantity : IValueObject<Quantity>, IComparable<Qua
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="Quantity"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid quantity format</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid quantity format.</exception>
     public static Quantity Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
     {
         if (int.TryParse(s, QuantityNumberStyles, provider ?? CultureInfo.InvariantCulture, out int val))

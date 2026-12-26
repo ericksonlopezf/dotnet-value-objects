@@ -127,6 +127,14 @@ public sealed class FiscalFolioTests
         FiscalFolio.TryParse("invalid".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(FiscalFolio));
     }
+
+    [Fact]
+    public void IsInitialized_BehavesCorrectly()
+    {
+        var folio = FiscalFolio.Create(100).Value;
+        folio.IsInitialized.Should().BeTrue();
+        default(FiscalFolio).IsInitialized.Should().BeFalse();
+    }
 }
 
 

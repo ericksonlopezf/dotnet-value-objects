@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Globalization;
 using EricksonLopez.Result;
 
 namespace EricksonLopez.ValueObjects;
@@ -11,7 +12,7 @@ namespace EricksonLopez.ValueObjects;
 /// Guarantees the invariant that <see cref="Start"/> is less than or equal to <see cref="End"/>.
 /// </remarks>
 /// <typeparam name="T">The scalar type defining the interval boundaries.</typeparam>
-public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IComparable
+public readonly record struct Range<T> : IValueObject<Range<T>>, IComparable<Range<T>>, IComparable
     where T : struct, IComparable<T>, IEquatable<T>
 {
     /// <summary>
@@ -24,6 +25,13 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     /// </summary>
     public T End { get; }
 
+    private readonly bool _isInitialized;
+
+    /// <summary>
+    /// Gets a value indicating whether this <see cref="Range{T}"/> instance was initialized through a factory rather than <c>default(Range{T})</c>.
+    /// </summary>
+    public bool IsInitialized => _isInitialized;
+
     /// <summary>
     /// Gets a value indicating whether this range is degenerate (i.e. <see cref="Start"/> equals <see cref="End"/>).
     /// In an inclusive closed interval, a degenerate range contains exactly one point.
@@ -33,12 +41,13 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     /// <summary>
     /// Gets a value indicating whether this range has zero measure / is degenerate (<see cref="Start"/> equals <see cref="End"/>).
     /// </summary>
-    public bool IsEmpty => IsDegenerate;
+    public bool IsEmpty => !_isInitialized || IsDegenerate;
 
     private Range(T start, T end)
     {
         Start = start;
         End = end;
+        _isInitialized = true;
     }
 
     /// <summary>
@@ -46,13 +55,20 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     /// </summary>
     /// <param name="start">The lower boundary of the range.</param>
     /// <param name="end">The upper boundary of the range.</param>
-    /// <returns>A successful <see cref="Result{T}"/> containing the created range, or a validation error if <paramref name="start"/> is greater than <paramref name="end"/>.</returns>
+    /// <returns>A successful <see cref="Result{T}"/> containing the created range, or a validation error if <paramref name="start"/> is greater than <paramref name="end"/> or either bound is <c>NaN</c>.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1000:Do not declare static members on generic types", Justification = "Domain Value Object factory method.")]
     public static Result<Range<T>> Create(T start, T end)
     {
+        if (IsNaN(start) || IsNaN(end))
+        {
+            return Result<Range<T>>.Failure(
+                Error.Validation("Range.InvalidBounds", "Range boundaries cannot be NaN."));
+        }
+
         if (start.CompareTo(end) > 0)
         {
             return Result<Range<T>>.Failure(
-                Error.Validation("Range.InvalidBounds", $"Start '{start}' cannot be greater than End '{end}'."));
+                Error.Validation("Range.InvalidBounds", $"Start '{FormatBoundary(start)}' cannot be greater than End '{FormatBoundary(end)}'."));
         }
 
         return Result<Range<T>>.Success(new Range<T>(start, end));
@@ -64,7 +80,7 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     /// <param name="value">The value to test for containment.</param>
     /// <returns><see langword="true"/> if the value falls within the inclusive range boundaries; otherwise, <see langword="false"/>.</returns>
     public bool Contains(T value) =>
-        value.CompareTo(Start) >= 0 && value.CompareTo(End) <= 0;
+        _isInitialized && !IsNaN(value) && value.CompareTo(Start) >= 0 && value.CompareTo(End) <= 0;
 
     /// <summary>
     /// Determines whether the specified value is strictly contained within the range, excluding the upper boundary [Start, End).
@@ -72,7 +88,7 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     /// <param name="value">The value to test for containment.</param>
     /// <returns><see langword="true"/> if <paramref name="value"/> falls within the half-open interval [Start, End); otherwise, <see langword="false"/>.</returns>
     public bool ContainsHalfOpen(T value) =>
-        value.CompareTo(Start) >= 0 && value.CompareTo(End) < 0;
+        _isInitialized && !IsNaN(value) && value.CompareTo(Start) >= 0 && value.CompareTo(End) < 0;
 
     /// <summary>
     /// Determines whether another range is entirely contained within this range.
@@ -80,7 +96,7 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     /// <param name="other">The other range to evaluate.</param>
     /// <returns><see langword="true"/> if <paramref name="other"/> is completely contained within this range; otherwise, <see langword="false"/>.</returns>
     public bool Contains(Range<T> other) =>
-        other.Start.CompareTo(Start) >= 0 && other.End.CompareTo(End) <= 0;
+        _isInitialized && other._isInitialized && other.Start.CompareTo(Start) >= 0 && other.End.CompareTo(End) <= 0;
 
     /// <summary>
     /// Determines whether this range overlaps with another range.
@@ -88,7 +104,7 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     /// <param name="other">The other range to check for overlap.</param>
     /// <returns><see langword="true"/> if the ranges share at least one common value; otherwise, <see langword="false"/>.</returns>
     public bool Overlaps(Range<T> other) =>
-        Start.CompareTo(other.End) <= 0 && End.CompareTo(other.Start) >= 0;
+        _isInitialized && other._isInitialized && Start.CompareTo(other.End) <= 0 && End.CompareTo(other.Start) >= 0;
 
     /// <summary>
     /// Calculates the intersection between this range and another range, if one exists.
@@ -112,18 +128,28 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     }
 
     /// <summary>
-    /// Compares this range with another range based on start boundary, followed by end boundary.
+    /// Compares this range with another range based on initialization state, start boundary, and end boundary.
     /// </summary>
     /// <param name="other">The other range to compare against.</param>
     /// <returns>A value indicating the relative order of the ranges being compared.</returns>
     public int CompareTo(Range<T> other)
     {
+        if (!_isInitialized)
+        {
+            return other._isInitialized ? -1 : 0;
+        }
+
+        if (!other._isInitialized)
+        {
+            return 1;
+        }
+
         var startComparison = Start.CompareTo(other.Start);
         return startComparison != 0 ? startComparison : End.CompareTo(other.End);
     }
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="Range{T}"/></exception>
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="Range{T}"/>.</exception>
     public int CompareTo(object? obj)
     {
         if (obj is null) return 1;
@@ -164,6 +190,34 @@ public readonly record struct Range<T> : IValueObject, IComparable<Range<T>>, IC
     public static bool operator >=(Range<T> left, Range<T> right) => left.CompareTo(right) >= 0;
 
     /// <inheritdoc/>
-    public override string ToString() => $"[{Start} .. {End}]";
+    public override string ToString() =>
+        _isInitialized
+            ? $"[{FormatBoundary(Start)} .. {FormatBoundary(End)}]"
+            : string.Empty;
+
+    private static bool IsNaN(T value)
+    {
+        if (typeof(T) == typeof(double))
+        {
+            return double.IsNaN((double)(object)value);
+        }
+
+        if (typeof(T) == typeof(float))
+        {
+            return float.IsNaN((float)(object)value);
+        }
+
+        if (typeof(T) == typeof(Half))
+        {
+            return Half.IsNaN((Half)(object)value);
+        }
+
+        return false;
+    }
+
+    private static string FormatBoundary(T value) =>
+        value is IFormattable formattable
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : value.ToString() ?? string.Empty;
 }
 

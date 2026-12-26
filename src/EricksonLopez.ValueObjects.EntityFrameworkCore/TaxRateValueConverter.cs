@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
-namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
-
-using System;
-using EricksonLopez.ValueObjects;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
 
 /// <summary>
 /// Provides an Entity Framework Core <see cref="ValueConverter{TModel, TProvider}"/> for <see cref="TaxRate"/>.
@@ -15,9 +13,8 @@ public sealed class TaxRateValueConverter : ValueConverter<TaxRate, decimal>
     /// </summary>
     public TaxRateValueConverter()
         : base(
-            tax => tax.Value,
-            value => TaxRate.Create(value).Value)
+            tax => CoreValueObjectFactories.EnsureInitialized(tax, tax.IsInitialized, tax.Value),
+            value => CoreValueObjectFactories.Hydrate(value, TaxRate.Create))
     {
     }
 }
-

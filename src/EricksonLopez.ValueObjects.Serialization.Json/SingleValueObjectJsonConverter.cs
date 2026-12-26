@@ -16,7 +16,14 @@ public abstract class SingleValueObjectJsonConverter<TSelf, TValue> : JsonConver
     where TSelf : SingleValueObject<TSelf, TValue>
     where TValue : notnull
 {
-    /// <inheritdoc/>
+    /// <summary>
+    /// Reads and validates a <typeparamref name="TSelf"/> instance from a JSON primitive token, or returns <see langword="null"/> for a JSON null token.
+    /// </summary>
+    /// <param name="reader">The JSON reader positioned at the token to read.</param>
+    /// <param name="typeToConvert">The type to convert.</param>
+    /// <param name="options">The serializer options in use.</param>
+    /// <returns>A validated <typeparamref name="TSelf"/> instance, or <see langword="null"/> if the JSON value is null.</returns>
+    /// <exception cref="JsonException">Domain validation failed while constructing <typeparamref name="TSelf"/> from the deserialized primitive value.</exception>
     [UnconditionalSuppressMessage("AOT", "IL2026:RequiresUnreferencedCode", Justification = "Converter lookup is resolved for known primitives or registered JsonSerializerContexts.")]
     [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode", Justification = "AOT compilation preserves types referenced in JsonTypeInfo.")]
     public override TSelf? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -43,7 +50,13 @@ public abstract class SingleValueObjectJsonConverter<TSelf, TValue> : JsonConver
         return result.Value;
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Writes a <typeparamref name="TSelf"/> instance as its underlying primitive JSON value, or writes a JSON null value when <paramref name="value"/> is <see langword="null"/>.
+    /// </summary>
+    /// <param name="writer">The JSON writer to write to.</param>
+    /// <param name="value">The <typeparamref name="TSelf"/> instance to serialize.</param>
+    /// <param name="options">The serializer options in use.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     [UnconditionalSuppressMessage("AOT", "IL2026:RequiresUnreferencedCode", Justification = "Converter lookup is resolved for known primitives or registered JsonSerializerContexts.")]
     [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode", Justification = "AOT compilation preserves types referenced in JsonTypeInfo.")]
     public override void Write(Utf8JsonWriter writer, TSelf value, JsonSerializerOptions options)

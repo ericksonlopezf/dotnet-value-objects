@@ -137,8 +137,9 @@ public sealed class EcfAuthSeedTests
         var now = DateTimeOffset.UtcNow;
         var seed = EcfAuthSeed.FromXml("SEED123456789", "101000015", now, now.AddMinutes(5));
         seed.Should().NotBeNull();
-        seed.ToString().Should().Contain("EcfAuthSeed[");
-        seed.ToString().Should().Contain("101000015");
+        seed.ToString().Should().Contain("EcfAuthSeed[***REDACTED***]");
+        seed.ToString().Should().NotContain("SEED123456789");
+        seed.ToString().Should().Contain("*****0015");
 
         EcfAuthSeed.AmbientTimeProvider = TimeProvider.System;
         EcfAuthSeed.AmbientTimeProvider.Should().Be(TimeProvider.System);
@@ -148,5 +149,25 @@ public sealed class EcfAuthSeedTests
 
         var generatedWithoutProvider = EcfAuthSeed.Generate("101000015", 5, null);
         generatedWithoutProvider.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Boundaries_LengthAndExpiration_Exact()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var rnc = Rnc.Create("101000015").Value;
+
+        // Exactly 8 chars succeeds
+        var res8 = EcfAuthSeed.Create("12345678", rnc, now, now.AddMinutes(5));
+        res8.IsSuccess.Should().BeTrue();
+
+        // Exactly 7 chars fails
+        var res7 = EcfAuthSeed.Create("1234567", rnc, now, now.AddMinutes(5));
+        res7.IsFailure.Should().BeTrue();
+        res7.Error.Code.Should().Be("EcfAuthSeed.TooShort");
+
+        var seed = res8.Value;
+        seed.IsExpiredAsOf(seed.ExpiresAt).Should().BeFalse();
+        seed.IsExpiredAsOf(seed.ExpiresAt.AddTicks(1)).Should().BeTrue();
     }
 }

@@ -6,9 +6,11 @@
 
 ## 1. Threat Model & Invariants
 
-### 1.1 Personally Identifiable Information (PII) Protection
-- **Vulnerability:** Sensitive customer contact data (emails, telephone numbers, national IDs) leaking into plain-text application logs, telemetry, and unhandled exception traces.
-- **Mitigation:** Sensitive types are decorated with `[SensitiveData]`. The default `ToString()` implementation automatically masks all but the first and last characters (e.g. `e***z@enterprise.com`, `+1809***1234`). Raw values are accessible only via explicit property access (`.Value`).
+### 1.1 Personally Identifiable Information (PII) & Credential Protection (`ADR-013`)
+- **Vulnerability:** Sensitive credentials (`PasswordHash`, `LicenseKey`, `NationalId`, `PassportNumber`) and customer PII (`Email`, `PhoneNumber`, `Cedula`, `Rfc`, `Curp`) leaking into plain-text application logs, telemetry, and IDE debugger watch windows.
+- **Two-Tier Mitigation (`ADR-013`):**
+  1. **Tier 1 — Non-Parsable Secrets & Credentials (`IsSensitive => true`):** Types such as `PasswordHash` (`"***HASHED***"`), `HmacSha256Hash` (`"***..."`), `LicenseKey` (`"XXXX-XXXX-..."`), `NationalId` (`"***"`), `PassportNumber` (`"XXXXXXXXX"`), and `ContactInfo` automatically redact both `ToString()` and `[DebuggerDisplay]`. Raw plaintext is accessible only via explicit `.Value` property access, which persistence adapters read directly to avoid storing `"***"`.
+  2. **Tier 2 — Round-Trip Parsable PII (`IParsable<TSelf>`):** Types such as `Email`, `PhoneNumber`, `Cedula`, `TaxpayerId`, `RncStruct`, `Rfc`, and `Curp` return their canonical normalized value in `ToString()` to preserve `T.Parse(x.ToString(), InvariantCulture) == x` (`BC-017`). They automatically redact IDE debugger views via `[DebuggerDisplay("{ToMaskedString(),nq}")]` and provide explicit log redaction via `.ToMaskedString()` and (on `IFormattable` types like `Email`, `PhoneNumber`, `Cedula`, and `RncStruct`) the `:M` format specifier (`$"{email:M}"` -> `"e***@enterprise.com"`, `$"{phone:M}"` -> `"+***1234"`).
 
 ### 1.2 Arithmetic Overflow & Inexact Currency Precision
 - **Vulnerability:** Fractional cent truncation causing financial loss and reconciliation discrepancies across distributed ledgers.

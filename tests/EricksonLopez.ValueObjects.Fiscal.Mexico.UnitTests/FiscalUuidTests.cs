@@ -2,7 +2,7 @@
 using System;
 using System.Globalization;
 using AwesomeAssertions;
-using EricksonLopez.Result;
+using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.Fiscal.Mexico;
 using EricksonLopez.ValueObjects.UnitTests;
 using Xunit;
@@ -20,6 +20,7 @@ public sealed class FiscalUuidTests
         var result = FiscalUuid.Create(ValidGuid);
 
         result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeAssignableTo<IValueObject<FiscalUuid>>();
         result.Value.Value.Should().Be(ValidGuid);
         result.Value.Formatted.Should().Be(ValidUuidStr.ToUpperInvariant());
         result.Value.ToString().Should().Be(ValidUuidStr.ToUpperInvariant());
@@ -49,7 +50,10 @@ public sealed class FiscalUuidTests
 
     [Theory]
     [InlineData("not-a-guid")]
-    [InlineData("00000000-0000-0000-0000-000000000000")] // Guid.Empty string -> fails on empty check inside Create(parsedGuid)
+    [InlineData("{a3bb189e-8bf9-4888-9912-ace4e6543002}")]
+    [InlineData("(a3bb189e-8bf9-4888-9912-ace4e6543002)")]
+    [InlineData("a3bb189e8bf948889912ace4e6543002")]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(null)]
@@ -59,6 +63,38 @@ public sealed class FiscalUuidTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Match(c => c == "FiscalUuid.InvalidFormat" || c == "FiscalUuid.Empty");
+    }
+
+    [Fact]
+    public void Create_OversizedLohInput_ReturnsInvalidFormatWithoutEcho()
+    {
+        string oversized = new('A', 200);
+        var result = FiscalUuid.Create(oversized);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("FiscalUuid.InvalidFormat");
+        result.Error.Description.Should().NotContain(oversized);
+    }
+
+    [Fact]
+    public void DefaultStruct_ReturnsEmptyToString_AndOrdersConsistently()
+    {
+        FiscalUuid def = default;
+        var init = FiscalUuid.Create(ValidGuid).Value;
+
+        def.IsInitialized.Should().BeFalse();
+        def.Formatted.Should().Be(string.Empty);
+        def.ToString().Should().Be(string.Empty);
+        def.CompareTo(default).Should().Be(0);
+        def.CompareTo(init).Should().BeNegative();
+        init.CompareTo(def).Should().BePositive();
+
+        ((IComparable)init).CompareTo(null).Should().Be(1);
+        ((IComparable)def).CompareTo(null).Should().Be(1);
+        ((IComparable)init).CompareTo(init).Should().Be(0);
+
+        Action wrongType = () => ((IComparable)init).CompareTo("not-a-uuid");
+        wrongType.Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -99,11 +135,16 @@ public sealed class FiscalUuidTests
         FiscalUuid.TryParse(ValidUuidStr.AsSpan(), null, out var tryRes2).Should().BeTrue();
         tryRes2.Value.Should().Be(ValidGuid);
 
-        Action invalidParseStr = () => FiscalUuid.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid FiscalUuid: 'invalid'.");
+        Action nullParse = () => FiscalUuid.Parse(null!, CultureInfo.InvariantCulture);
+        nullParse.Should().Throw<ArgumentNullException>();
 
-        Action invalidParseSpan = () => FiscalUuid.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid FiscalUuid: 'invalid'.");
+        Action invalidParseStr = () => FiscalUuid.Parse("secret-bad-input", CultureInfo.InvariantCulture);
+        invalidParseStr.Should().Throw<FormatException>()
+            .Which.Message.Should().NotContain("secret-bad-input");
+
+        Action invalidParseSpan = () => FiscalUuid.Parse("secret-bad-input".AsSpan(), CultureInfo.InvariantCulture);
+        invalidParseSpan.Should().Throw<FormatException>()
+            .Which.Message.Should().NotContain("secret-bad-input");
 
         FiscalUuid.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(FiscalUuid));
@@ -115,7 +156,3 @@ public sealed class FiscalUuidTests
         tryFail2.Should().Be(default(FiscalUuid));
     }
 }
-
-
-
-

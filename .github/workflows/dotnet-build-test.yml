@@ -8,7 +8,8 @@ on:
         description: ".NET SDK version to use"
         required: false
         type: string
-        default: "10.0.x"
+        default: |
+          10.0.x
       test-filter:
         description: "Test filter expression (e.g., Category!=Integration)"
         required: false
@@ -30,15 +31,15 @@ on:
         type: string
         default: "test-results"
     secrets:
-      SNK_KEY:
-        description: "Base64-encoded Strong Name key (.snk) for assembly signing"
-        required: false
       CODECOV_TOKEN:
         description: "Codecov upload token for coverage reporting"
         required: false
       SONAR_TOKEN:
         description: "SonarCloud token for analysis"
         required: false
+
+permissions:
+  contents: read
 
 env:
   DOTNET_NOLOGO: true
@@ -53,20 +54,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: ${{ inputs.dotnet-version }}
 
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.snk
-          fi
-
       - name: Setup Java (for SonarScanner)
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '17'
           distribution: 'zulu'
@@ -75,12 +68,17 @@ jobs:
         run: dotnet tool install --global dotnet-sonarscanner
      
       - name: Begin Sonar Analysis
+     
+        id: sonar_begin
+     
+        continue-on-error: true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_NAME: ${{ github.event.repository.name }}
         if: env.SONAR_TOKEN != ''
         run: |
-          dotnet sonarscanner begin /k:"ericksonlopezf_${{ github.event.repository.name }}" \
+          dotnet sonarscanner begin /k:"ericksonlopezf_${REPO_NAME}" \
             /o:"ericksonlopezf" \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.host.url="https://sonarcloud.io" \
@@ -93,29 +91,33 @@ jobs:
         run: dotnet build EricksonLopez.ValueObjects.slnx --configuration Release
 
       - name: Run tests
-        run: >
-          dotnet test
-          EricksonLopez.ValueObjects.slnx
-          ${{ inputs.test-project }}
-          --no-build
-          --configuration Release
-          ${{ inputs.test-filter != '' && format('--filter "{0}"', inputs.test-filter) || '' }}
-          --results-directory ./test-results
-          --report-xunit-trx
-          --coverlet
-          --coverlet-output-format opencover
-          --coverlet-output-format cobertura
+        env:
+          TEST_TARGET: ${{ inputs.test-project || 'EricksonLopez.ValueObjects.slnx' }}
+          TEST_FILTER: ${{ inputs.test-filter }}
+        run: |
+          FILTER_ARGS=()
+          if [ -n "$TEST_FILTER" ]; then
+            FILTER_ARGS=(--filter "$TEST_FILTER")
+          fi
+          dotnet test "$TEST_TARGET" \
+            --no-build \
+            --configuration Release \
+            "${FILTER_ARGS[@]}" \
+            --results-directory ./test-results \
+            --logger "trx" \
+            --collect:"XPlat Code Coverage" \
+            --settings coverlet.runsettings
 
       - name: End Sonar Analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        if: always() && env.SONAR_TOKEN != ''
+        if: always() && steps.sonar_begin.outcome == 'success'
         run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.artifact-name }}
           path: ./test-results/
@@ -129,3 +131,4 @@ jobs:
           fail_ci_if_error: false
           flags: unittests
           name: codecov-${{ inputs.artifact-name }}
+

@@ -1,14 +1,6 @@
 # Copyright © Erickson Lopez. MIT License.
 name: Benchmarks (Baseline Capture)
 
-# ─── Purpose ─────────────────────────────────────────────────────────────────
-# Runs BenchmarkDotNet benchmarks and commits the resulting markdown reports
-# to benchmarks/results/ to establish a regression baseline.
-#
-# Results are committed back to the triggering branch so that the repo always
-# has an up-to-date performance baseline for comparison.
-# ─────────────────────────────────────────────────────────────────────────────
-
 on:
   workflow_dispatch:
     inputs:
@@ -25,7 +17,6 @@ on:
         options:
           - "true"
           - "false"
-  # Capture baseline on every release tag to detect regressions between versions
   push:
     tags:
       - "v*"
@@ -34,38 +25,28 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
+permissions:
+  contents: read
+
 jobs:
   benchmark:
     name: Performance Benchmarks
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-    # BenchmarkDotNet requires Release mode and exclusive CPU time.
+      contents: read
     timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history needed for git commit
           fetch-depth: 0
           ref: ${{ github.head_ref || github.ref_name }}
 
       - name: Setup .NET (multi-version for cross-TFM benchmarks)
-        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          # Install .NET 8 (LTS), 9, and 10 to support cross-TFM comparisons.
           dotnet-version: |
-            8.0.x
-            9.0.x
             10.0.x
-
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
-        run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.snk
-          fi
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.ValueObjects.slnx
@@ -73,62 +54,37 @@ jobs:
       - name: Build (Release)
         run: dotnet build EricksonLopez.ValueObjects.slnx --no-restore --configuration Release
 
-      # ─── Run BenchmarkDotNet ─────────────────────────────────────────────
-      # --job short: 3 warmup + 3 measurement iterations for fast CI runs
-      # --exporters json markdown: exports both machine-readable and human-readable results
-      # --artifacts ./benchmarks/results: writes reports directly to the tracked directory
       - name: Run benchmarks
-        run: >
-          dotnet run
-          --no-build
-          --no-restore
-          --project benchmarks/EricksonLopez.ValueObjects.Benchmarks/EricksonLopez.ValueObjects.Benchmarks.csproj
-          --configuration Release
-          --framework net10.0
-          --
-          --filter "${{ inputs.benchmark-filter || '*' }}"
-          --job short
-          --runtimes net8.0 net9.0 net10.0
-          --exporters json markdown
-          --artifacts ./benchmarks/results
+        env:
+          BENCHMARK_FILTER: ${{ inputs.benchmark-filter || '*' }}
+        run: |
+          dotnet run \
+            --no-build \
+            --no-restore \
+            --project benchmarks/EricksonLopez.ValueObjects.Benchmarks/EricksonLopez.ValueObjects.Benchmarks.csproj \
+            --configuration Release \
+            --framework net10.0 \
+            -- \
+            --filter "$BENCHMARK_FILTER" \
+            --job short \
+            --runtimes net10.0 \
+            --exporters json markdown \
+            --artifacts ./benchmarks/results
 
       - name: Upload benchmark results as artifact
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark-results-${{ github.run_id }}
           path: benchmarks/results/
           retention-days: 90
 
-      # ─── Commit results back to the branch ───────────────────────────────
-      # Commits the markdown results to benchmarks/results/ only when running on a branch.
-      # When triggered on release tags, results are captured via artifacts and Step Summary.
-      - name: Commit benchmark results
-        if: ${{ inputs.commit-results != 'false' && github.ref_type == 'branch' && success() }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f benchmarks/results/
-          if git diff --staged --quiet; then
-            echo "No benchmark result changes to commit."
-          else
-            git commit -m "chore(benchmarks): update performance baseline [skip ci]
-
-          Run: ${{ github.run_id }}
-          Trigger: ${{ github.event_name }}
-          Runtime: .NET 8.0 + .NET 9.0 + .NET 10.0
-          Filter: ${{ inputs.benchmark-filter || '*' }}
-          "
-            git push origin HEAD:${{ github.head_ref || github.ref_name }}
-          fi
-
       - name: Post benchmark summary to Step Summary
         if: always()
         run: |
-          # Find and concatenate all markdown result files
           FOUND=0
           for SUMMARY in $(find benchmarks/results -name "*.md" 2>/dev/null | sort); do
-            echo "## $(basename $SUMMARY)" >> "$GITHUB_STEP_SUMMARY"
+            echo "## $(basename "$SUMMARY")" >> "$GITHUB_STEP_SUMMARY"
             cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
             echo "" >> "$GITHUB_STEP_SUMMARY"
             FOUND=1
@@ -136,3 +92,4 @@ jobs:
           if [ $FOUND -eq 0 ]; then
             echo "### ⚠️ No benchmark markdown results found" >> "$GITHUB_STEP_SUMMARY"
           fi
+

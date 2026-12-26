@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -11,17 +12,32 @@ namespace EricksonLopez.ValueObjects.Serialization.Json;
 /// </summary>
 public sealed class MoneyJsonConverter : JsonConverter<Money>
 {
-    /// <inheritdoc/>
+    /// <summary>
+    /// Reads and validates a <see cref="Money"/> instance from a JSON object or formatted string token.
+    /// </summary>
+    /// <param name="reader">The JSON reader positioned at the token to read.</param>
+    /// <param name="typeToConvert">The type to convert.</param>
+    /// <param name="options">The serializer options in use.</param>
+    /// <returns>A validated <see cref="Money"/> instance.</returns>
+    /// <exception cref="JsonException">The JSON token is invalid, required properties are missing, or domain validation fails.</exception>
     public override Money Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.String)
         {
-            var str = reader.GetString();
-            if (string.IsNullOrWhiteSpace(str))
+            string? str = reader.GetString();
+            if (str is null || string.IsNullOrWhiteSpace(str))
             {
-                return default;
+                throw new JsonException("Cannot deserialize Money from empty or whitespace string.");
             }
-            return Money.Parse(str, System.Globalization.CultureInfo.InvariantCulture);
+
+            try
+            {
+                return Money.Parse(str, CultureInfo.InvariantCulture);
+            }
+            catch (FormatException ex)
+            {
+                throw new JsonException(ex.Message, ex);
+            }
         }
 
         if (reader.TokenType != JsonTokenType.StartObject)
@@ -32,29 +48,26 @@ public sealed class MoneyJsonConverter : JsonConverter<Money>
         decimal? amount = null;
         string? currencyStr = null;
 
-        while (reader.Read())
+        while (JsonReaderHelper.ReadSkippingComments(ref reader))
         {
             if (reader.TokenType == JsonTokenType.EndObject)
             {
                 break;
             }
 
-            if (reader.TokenType == JsonTokenType.PropertyName)
+            string? propName = reader.GetString();
+            if (JsonReaderHelper.MatchesProperty(propName, "amount", options, nameof(Money.Amount)))
             {
-                if (reader.ValueTextEquals("amount"u8))
-                {
-                    reader.Read();
-                    amount = reader.GetDecimal();
-                }
-                else if (reader.ValueTextEquals("currency"u8))
-                {
-                    reader.Read();
-                    currencyStr = reader.GetString();
-                }
-                else
-                {
-                    reader.Skip();
-                }
+                amount = JsonReaderHelper.ReadDecimal(ref reader, "amount", nameof(Money));
+            }
+            else if (JsonReaderHelper.MatchesProperty(propName, "currency", options, nameof(Money.Currency)) ||
+                     JsonReaderHelper.MatchesProperty(propName, "currencyCode", "currency_code", options, "CurrencyCode"))
+            {
+                currencyStr = JsonReaderHelper.ReadNullableString(ref reader, "currency", nameof(Money));
+            }
+            else
+            {
+                JsonReaderHelper.SkipPropertyValue(ref reader, nameof(Money));
             }
         }
 
@@ -63,7 +76,7 @@ public sealed class MoneyJsonConverter : JsonConverter<Money>
             throw new JsonException("Money object requires an 'amount' property.");
         }
 
-        if (string.IsNullOrWhiteSpace(currencyStr))
+        if (currencyStr is null || string.IsNullOrWhiteSpace(currencyStr))
         {
             throw new JsonException("Money object requires a 'currency' property.");
         }
@@ -74,7 +87,9 @@ public sealed class MoneyJsonConverter : JsonConverter<Money>
             throw new JsonException($"Invalid currency code '{currencyStr}': {currResult.Error.Description}");
         }
 
-        var moneyResult = Money.Create(amount.Value, currResult.Value);
+        int rawScale = (decimal.GetBits(amount.Value)[3] >> 16) & 0x7F;
+        int effectiveDecimals = Math.Max(currResult.Value.DecimalPlaces, rawScale);
+        var moneyResult = Money.Create(amount.Value, currResult.Value, effectiveDecimals);
         if (moneyResult.IsFailure)
         {
             throw new JsonException($"Failed to deserialize Money: {moneyResult.Error.Description}");
@@ -83,14 +98,25 @@ public sealed class MoneyJsonConverter : JsonConverter<Money>
         return moneyResult.Value;
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Writes an initialized <see cref="Money"/> instance as a JSON object.
+    /// </summary>
+    /// <param name="writer">The JSON writer to write to.</param>
+    /// <param name="value">The <see cref="Money"/> instance to serialize.</param>
+    /// <param name="options">The serializer options in use.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="JsonException"><paramref name="value"/> is an uninitialized <c>default</c> instance.</exception>
     public override void Write(Utf8JsonWriter writer, Money value, JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(writer, nameof(writer));
+        if (!value.IsInitialized)
+        {
+            throw new JsonException(JsonReaderHelper.UninitializedStructMessage);
+        }
 
         writer.WriteStartObject();
-        writer.WriteNumber("amount"u8, value.Amount);
-        writer.WriteString("currency"u8, value.Currency.Value ?? string.Empty);
+        writer.WriteNumber(JsonReaderHelper.ResolvePropertyName(options, nameof(Money.Amount), "amount"), value.Amount);
+        writer.WriteString(JsonReaderHelper.ResolvePropertyName(options, nameof(Money.Currency), "currency"), value.Currency.Value);
         writer.WriteEndObject();
     }
 }

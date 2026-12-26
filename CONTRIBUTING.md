@@ -15,27 +15,28 @@ All contributors are expected to adhere to our [Code of Conduct](CODE_OF_CONDUCT
 1. **Absolute Immutability**: Every Value Object must be immutable (`readonly record struct` for numeric/scalar structs, `sealed record : StringValueObject<TSelf>` / `SingleValueObject<TSelf, TValue>` for classes). Public setters or mutable fields are strictly prohibited (enforced by Roslyn Analyzer `ELVO003`).
 2. **Result-over-Exceptions**: Instantiation must occur exclusively through static factory methods `Create(...)` returning `Result<T>`. Throwing exceptions for standard business control flow is forbidden.
 3. **Domain Purity**: Core domain assemblies (`EricksonLopez.ValueObjects` and `EricksonLopez.ValueObjects.Fiscal.*`) must remain pure domain libraries with zero dependencies on persistence (Dapper, EF Core), web frameworks (ASP.NET Core), or serialization engines.
-4. **Single Type per File**: Each file must contain exactly one public type matching the file name.
-5. **XML Documentation**: All public types, properties, and methods must have comprehensive XML documentation (`<summary>`, `<param>`, `<returns>`, `<example>`, `<exception>`).
-6. **Zero Warnings & 100% Quality Gates**: All builds must compile cleanly with 0 warnings (`TreatWarningsAsErrors=true`), 100% test coverage, and 100% mutation score.
+4. **Single Top-Level Type per File (`Count == 1`)**: Each `.cs` file in `src/` must declare strictly one top-level type matching the file name, with `<ImplicitUsings>disable</ImplicitUsings>` and explicit imports.
+5. **XML Documentation (`CS1591 = 0`)**: All public types, properties, and methods must have comprehensive English XML documentation (`<summary>`, `<param>`, `<returns>`, `<exception>`).
+6. **Zero Warnings & Quality Gates**: All builds must compile cleanly with 0 warnings (`TreatWarningsAsErrors=true`, `LangVersion=14.0`, `AnalysisLevel=10.0-recommended`), strict `scripts/verify-compliance.ps1` compliance (ASCII `Erickson Lopez`, zero Spanish in code or docs), and Stryker mutation gate `>= 95%` (`break: 95`, `low: 98`, `high: 100`).
 
 ---
 
 ## 3. Development Prerequisites
 
-- **.NET 10 SDK** (Version `10.0.x` or later)
+- **.NET 10 SDK** (`global.json` pinned to `10.0.100`, `rollForward: latestFeature`)
 - **IDE**: Visual Studio 2026 / Visual Studio 2022 (v17.13+), JetBrains Rider 2024.3+, or Visual Studio Code with the C# Dev Kit extension.
+- **PowerShell 7+ (`pwsh`)** / **Node.js 22+** (for `scripts/verify-compliance.ps1` and mutation gate verification scripts)
 - **Git**
 
 ---
 
 ## 4. Local Build & Test Commands
 
-### 4.1 Verify Formatting
+### 4.1 Verify Repository Compliance
 
-```bash
-# Verify code style against .editorconfig (enforced in CI)
-dotnet format --verify-no-changes --verbosity normal
+```powershell
+# Run the 11-check architecture, naming, XML doc, and language compliance auditor
+./scripts/verify-compliance.ps1
 ```
 
 ### 4.2 Restore and Build
@@ -45,26 +46,23 @@ dotnet format --verify-no-changes --verbosity normal
 dotnet restore EricksonLopez.ValueObjects.slnx
 
 # Build Release with zero warnings enforcement
-dotnet build EricksonLopez.ValueObjects.slnx --configuration Release --no-restore /warnaserror /p:ContinuousIntegrationBuild=true
+dotnet build EricksonLopez.ValueObjects.slnx --configuration Release --no-restore -warnaserror
 ```
 
-### 4.3 Running Tests
+### 4.3 Running Tests & Executable Showcase
 
 ```bash
-# Run entire test suite (with coverage collection)
-dotnet test EricksonLopez.ValueObjects.slnx --configuration Release --no-build --nologo --coverlet --coverlet-output-format opencover
+# Run entire test suite (15 test projects across all 14 src/ packages + NativeAOT smoke tests)
+dotnet test EricksonLopez.ValueObjects.slnx --configuration Release --no-build --settings coverlet.runsettings
 
-# Run with test orchestration script (PowerShell)
-./test.ps1
-
-# Run with test orchestration script (Bash)
-./test.sh
+# Run the 12-level executable Showcase
+dotnet run --project samples/EricksonLopez.ValueObjects.Samples/EricksonLopez.ValueObjects.Samples.csproj --configuration Release -- --all
 ```
 
 ### 4.4 NativeAOT Smoke Tests
 
 ```bash
-dotnet run --project tests/EricksonLopez.ValueObjects.NativeAotTests/EricksonLopez.ValueObjects.NativeAotTests.csproj --configuration Release --no-build
+dotnet publish tests/EricksonLopez.ValueObjects.AotSmokeTest/EricksonLopez.ValueObjects.AotSmokeTest.csproj --configuration Release --framework net10.0 --runtime linux-x64 --self-contained -p:TreatWarningsAsErrors=true -p:WarningLevel=5 --output ./aot-output
 ```
 
 ### 4.5 Mutation Testing with Stryker
@@ -73,14 +71,14 @@ dotnet run --project tests/EricksonLopez.ValueObjects.NativeAotTests/EricksonLop
 # Install Stryker tool globally if needed
 dotnet tool install -g dotnet-stryker
 
-# Execute Stryker mutation testing
-dotnet stryker --config-file stryker-config.json
+# Execute Stryker mutation testing (14 per-package configs: stryker-*-config.json)
+dotnet stryker --config-file stryker-config.json --test-runner mtp
 ```
 
 ### 4.6 Running Benchmarks
 
 ```bash
-dotnet run --project benchmarks/EricksonLopez.ValueObjects.Benchmarks/EricksonLopez.ValueObjects.Benchmarks.csproj --configuration Release
+dotnet run --project benchmarks/EricksonLopez.ValueObjects.Benchmarks/EricksonLopez.ValueObjects.Benchmarks.csproj --configuration Release --framework net10.0
 ```
 
 ---
@@ -109,10 +107,9 @@ public void MethodName_Scenario_ExpectedBehavior()
 
 ## 6. Branching Strategy & Git Workflow
 
-- **`main`**: Production branch. Contains stable, releasable code.
-- **`develop`**: Integration branch for upcoming features and active stabilization.
-- **Topic Branches**: Create feature or bugfix branches off `develop` using the following naming conventions:
-  - `feature/<short-description>`
+- **`main`**: Primary trunk branch governed by [Conventional Commits](https://www.conventionalcommits.org/) and `release-please.yml`.
+- **Topic Branches**: Create feature or bugfix branches off `main` using the following naming conventions:
+  - `feat/<short-description>`
   - `fix/<short-description>`
   - `refactor/<short-description>`
   - `docs/<short-description>`
@@ -123,9 +120,9 @@ public void MethodName_Scenario_ExpectedBehavior()
 
 Before submitting a Pull Request, verify the following:
 
-- [ ] Solution compiles with zero warnings (`dotnet build ... /warnaserror`).
-- [ ] All 1,507+ unit and integration tests pass (`dotnet test`).
-- [ ] NativeAOT smoke tests pass cleanly.
-- [ ] Stryker mutation testing maintains the 100% threshold.
-- [ ] All new types have complete XML documentation.
+- [ ] Solution compiles with zero warnings (`dotnet build ... -warnaserror`, `CS1591 = 0`).
+- [ ] All unit, integration, and `AotSmokeTest` suites pass (`dotnet test`).
+- [ ] `./scripts/verify-compliance.ps1` reports `0` violations (`Count == 1` in `src/`, `ImplicitUsings=disable`, ASCII `Erickson Lopez`, zero Spanish).
+- [ ] Stryker mutation testing satisfies the `>= 95%` break threshold (`stryker-*-config.json`).
+- [ ] All new public types and members have complete English XML documentation.
 - [ ] PR follows the structure in `.github/PULL_REQUEST_TEMPLATE.md`.

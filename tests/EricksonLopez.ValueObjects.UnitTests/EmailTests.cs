@@ -23,8 +23,10 @@ public sealed class EmailTests
         result.Value.Value.Should().Be("user.name+tag@example.com");
         result.Value.Domain.Should().Be("example.com");
         result.Value.ToString().Should().Be("user.name+tag@example.com");
+        result.Value.ToString("M").Should().Be("u***@example.com");
         result.Value.Masked().Should().Be("u***@example.com");
         result.Value.ToMaskedString().Should().Be("u***@example.com");
+        Email.Parse(result.Value.ToString()).Should().Be(result.Value);
     }
 
     [Theory]
@@ -45,11 +47,12 @@ public sealed class EmailTests
     [Fact]
     public void Email_TooLong_ShouldFail()
     {
-        var valid320 = new string('a', 64) + "@" + new string('b', 251) + ".com"; // 64 + 1 + 251 + 4 = 320
-        valid320.Length.Should().Be(320);
-        Email.Create(valid320).IsSuccess.Should().BeTrue();
+        var domain189 = new string('b', 61) + "." + new string('c', 61) + "." + new string('d', 61) + ".com"; // 189 chars (all DNS labels <= 63)
+        var valid254 = new string('a', 64) + "@" + domain189; // 64 + 1 + 189 = 254 (RFC 5321 limit)
+        valid254.Length.Should().Be(254);
+        Email.Create(valid254).IsSuccess.Should().BeTrue();
 
-        var longEmail = new string('a', 64) + "@" + new string('b', 252) + ".com"; // 321 chars
+        var longEmail = new string('a', 64) + "@" + new string('b', 62) + "." + new string('c', 61) + "." + new string('d', 61) + ".com"; // 255 chars
         var res = Email.Create(longEmail);
         res.IsFailure.Should().BeTrue();
         res.Error.Code.Should().Be("Email.TooLong");
@@ -58,9 +61,9 @@ public sealed class EmailTests
         var longLocal = new string('a', 65) + "@example.com";
         Email.Create(longLocal).Error.Code.Should().Be("Email.InvalidFormat");
 
-        // Domain > 255
-        var longDomain = "a@" + new string('b', 252) + ".com"; // 256 chars domain
-        Email.Create(longDomain).Error.Code.Should().Be("Email.InvalidFormat");
+        // Domain > 253 / total > 254
+        var longDomain = "a@" + new string('b', 249) + ".com"; // 255 chars total
+        Email.Create(longDomain).Error.Code.Should().Be("Email.TooLong");
 
         // Domain missing dot
         Email.Create("user@localhost").Error.Code.Should().Be("Email.InvalidFormat");
@@ -133,7 +136,7 @@ public sealed class EmailTests
 
         Action invalidFormat = () => Email.Parse("invalid-email", CultureInfo.InvariantCulture);
         invalidFormat.Should().Throw<FormatException>()
-            .WithMessage("Invalid email format: 'invalid-email'.");
+            .WithMessage("Invalid email format.");
 
         Action invalidSpan = () => Email.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
         invalidSpan.Should().Throw<FormatException>();
@@ -154,6 +157,49 @@ public sealed class EmailTests
         rSpan.Value.Should().Be("user@test.org");
 
         Email.TryParse("invalid".AsSpan(), null, out var rSpanInvalid).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ToString_FormatOverload_MaskedAndGeneral()
+    {
+        var email = Email.Create("user@example.com").Value;
+        email.ToString("M", CultureInfo.InvariantCulture).Should().Be(email.ToMaskedString());
+        email.ToString("m", null).Should().Be(email.ToMaskedString());
+        email.ToString("G", CultureInfo.InvariantCulture).Should().Be("user@example.com");
+        email.ToString(null, null).Should().Be("user@example.com");
+    }
+
+    [Fact]
+    public void CreateWithBlindIndex_ValidEmailAndFactory_ComputesNormalizedBlindIndexAndPreservesEquality()
+    {
+        var result = Email.CreateWithBlindIndex("  Alice@Example.COM ", normalized => $"hmac:{normalized}");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Value.Should().Be("alice@example.com");
+        result.Value.BlindIndex.Should().Be("hmac:alice@example.com");
+
+        var plain = Email.Create("alice@example.com").Value;
+        plain.BlindIndex.Should().BeEmpty();
+        result.Value.Should().Be(plain);
+        result.Value.GetHashCode().Should().Be(plain.GetHashCode());
+
+        var nullReturnResult = Email.CreateWithBlindIndex("alice@example.com", _ => null!);
+        nullReturnResult.IsSuccess.Should().BeTrue();
+        nullReturnResult.Value.BlindIndex.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CreateWithBlindIndex_NullFactoryOrInvalidEmail_ReturnsExpectedValidationFailure()
+    {
+        var nullFactoryResult = Email.CreateWithBlindIndex("alice@example.com", null);
+        nullFactoryResult.IsFailure.Should().BeTrue();
+        nullFactoryResult.Error.Code.Should().Be("Email.HasherRequired");
+
+        var invalidEmailResult = Email.CreateWithBlindIndex("not-an-email", normalized => $"hmac:{normalized}");
+        invalidEmailResult.IsFailure.Should().BeTrue();
+        invalidEmailResult.Error.Code.Should().Be("Email.InvalidFormat");
+
+        default(Email).BlindIndex.Should().BeEmpty();
     }
 }
 

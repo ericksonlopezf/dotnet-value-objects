@@ -1,277 +1,210 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Threading.Tasks;
 using EricksonLopez.Result;
 using EricksonLopez.ValueObjects;
+using EricksonLopez.ValueObjects.Commercial;
+using EricksonLopez.ValueObjects.Formatting;
 
 namespace EricksonLopez.ValueObjects.Samples.Levels;
 
 /// <summary>
 /// Level 03: Real-World Enterprise Business Scenarios.
-/// Demonstrates the complete Money API (Allocate, Distribute, Negate, Abs, Round, ApplyPercentage, arithmetic operators,
-/// comparisons, IsZero/IsPositive/IsNegative), DiscountRate/TaxRate full computation API, ExchangeRate.Convert/Inverse,
-/// Email.LocalPart/Domain/Masked(), FullName overloads, and Quantity arithmetic.
+/// Demonstrates Money full API, TripleMoney, Rates, ExchangeRate, ContactInfo,
+/// PhysicalDimensions/MassWeight, GS1 Barcodes, PaymentTermSchedule, and SpanishMoneyInWords.
 /// </summary>
-public static class Level03_RealWorldUseCases
+public sealed class Level03_RealWorldUseCases : ILevel
 {
-    /// <summary>
-    /// Executes real-world business scenarios.
-    /// </summary>
-    public static void Run()
+    /// <inheritdoc />
+    public int LevelNumber => 3;
+
+    /// <inheritdoc />
+    public string Title => "Real-World Domain Scenarios";
+
+    /// <inheritdoc />
+    public Task RunAsync()
     {
         Console.ForegroundColor = ConsoleColor.Cyan;
         Console.WriteLine("\n===============================================================================");
-        Console.WriteLine(" [LEVEL 3] REAL-WORLD USE CASES: MONEY, RATES, CONVERSION, AND SUPPLY CHAIN");
+        Console.WriteLine(" [LEVEL 03] REAL-WORLD USE CASES: MONEY, RATES, LOGISTICS, AND COMMERCIAL TERMS");
         Console.WriteLine("===============================================================================");
         Console.ResetColor();
 
-        // ─── 1. Money — Full API ─────────────────────────────────────────────────────
-        Console.WriteLine("[1. Money — Full API: Creation, Arithmetic, Properties, and Invariants]");
+        Console.WriteLine("[1. Money — Full API: Creation, Arithmetic, Rounding, and Invariants]");
+        Money usd100 = Money.Create(100.00m, "USD").Value;
+        Money usd50 = Money.Create(50.00m, CurrencyCode.USD).Value;
+        Money usdExact = Money.Create(50.00m, CurrencyCode.USD, 2).Value;
+        Money zero = Money.Zero(CurrencyCode.USD);
+        Money eur100 = Money.EUR(100.00m);
+        Money dopRough = Money.DOP(123.456m).RoundDop();
 
-        // Create overloads
-        var usd100 = Money.Create(100.00m, "USD").Value;
-        var usd50 = Money.Create(50.00m, CurrencyCode.USD).Value;
-        var zero = Money.Zero(CurrencyCode.USD);
+        Console.WriteLine($"  - usd100={usd100}, usd50={usd50}, usdExact={usdExact}, eur100={eur100}, dopRound={dopRough}");
+        Console.WriteLine($"  - ZeroUsd={Money.ZeroUsd}, Zero(USD)={zero}");
 
-        Console.WriteLine($"  - usd100   : {usd100}");
-        Console.WriteLine($"  - usd50    : {usd50}");
-        Console.WriteLine($"  - ZeroUsd  : {Money.ZeroUsd}");
-        Console.WriteLine($"  - Zero(USD): {zero}");
+        Money nonNeg = Money.CreateNonNegative(75.00m, CurrencyCode.USD).Value;
+        Result<Money> negResult = Money.CreateNonNegative(-10.00m, CurrencyCode.USD);
+        Console.WriteLine($"  - NonNeg={nonNeg}, NegErr=[{negResult.Error.Code}]");
 
-        // CreateNonNegative — succeeds
-        var nonNeg = Money.CreateNonNegative(75.00m, CurrencyCode.USD).Value;
-        Console.WriteLine($"  - NonNeg   : {nonNeg}");
+        Money negMoney = Money.Create(-25.00m, "USD").Value;
+        Console.WriteLine($"  - Flags: IsZero={usd100.IsZero}, IsPositive={usd100.IsPositive}, Zero.IsZero={zero.IsZero}, Neg.IsNegative={negMoney.IsNegative}");
 
-        // CreateNonNegative — fails
-        var negResult = Money.CreateNonNegative(-10.00m, CurrencyCode.USD);
-        Console.WriteLine($"  - -$10 NonNeg error: [{negResult.Error.Code}] {negResult.Error.Description}");
+        Money sum = usd100 + usd50;
+        Money diff = usd100 - usd50;
+        Money mult = usd100 * 1.5m;
+        Money multLeft = 2.0m * usd50;
+        Money multMethod = usd100.Multiply(1.5m);
+        Result<Money> tryMultMethod = usd100.TryMultiply(1.5m);
+        Money neg = -usd100;
+        Result<Money> divOk = usd100.Divide(4m);
+        Money discounted = usd100.ApplyDiscount(10m);
+        Money withTax = discounted.WithTax(18m);
+        Money calcTax = discounted.CalculateTax(18m);
+        Console.WriteLine($"  - Ops: sum={sum}, diff={diff}, mult={mult}/{multMethod}/{tryMultMethod.IsSuccess}, leftMult={multLeft}, neg={neg}, div4={divOk.Value}, disc10={discounted}, withTax18={withTax}, calcTax={calcTax}");
 
-        // Boolean properties
-        var negMoney = Money.Create(-25.00m, "USD").Value;
-        Console.WriteLine($"  - $100 IsZero    : {usd100.IsZero}");
-        Console.WriteLine($"  - $100 IsPositive: {usd100.IsPositive}");
-        Console.WriteLine($"  - $0   IsZero    : {zero.IsZero}");
-        Console.WriteLine($"  - -$25 IsNegative: {negMoney.IsNegative}");
+        Result<Money> crossCurrencyAdd = usd100.Add(eur100);
+        Result<Money> crossCurrencySub = usd100.Subtract(eur100);
+        Console.WriteLine($"  - Cross-currency Add/Sub failure: [{crossCurrencyAdd.Error.Code}] / [{crossCurrencySub.Error.Code}]");
 
-        // Arithmetic operators
-        var sum = usd100 + usd50;
-        var diff = usd100 - usd50;
-        var mult = usd100 * 1.5m;
-        var neg = -usd100;
-        Console.WriteLine($"  - $100 + $50     : {sum}");
-        Console.WriteLine($"  - $100 - $50     : {diff}");
-        Console.WriteLine($"  - $100 × 1.5     : {mult}");
-        Console.WriteLine($"  - -$100          : {neg}");
+        Money absVal = negMoney.Abs();
+        Money negVal = usd100.Negate();
+        Money rough = Money.Create(100.005m, "USD").Value;
+        Console.WriteLine($"  - Abs={absVal}, Negate={negVal}, Banker={rough.Round()}, Commercial={rough.RoundCommercial()}, Formatted={rough.ToFormattedString()}");
 
-        // Result-returning Add/Subtract (safe, for different currencies)
-        var eurResult = Money.Create(100.00m, "EUR");
-        if (eurResult.IsSuccess)
-        {
-            var crossCurrencyAdd = usd100.Add(eurResult.Value);
-            Console.WriteLine($"  - USD + EUR (error): [{crossCurrencyAdd.Error.Code}]");
-        }
+        Money invoice100 = Money.Create(100.00m, "USD").Value;
+        Percentage vatPct = Percentage.Create(18.0m).Value;
+        Money vatAmount = invoice100.ApplyPercentage(vatPct);
+        Result<Money> tryVatAmount = invoice100.TryApplyPercentage(vatPct);
+        Money[] shares = invoice100.Allocate(1, 1, 1);
+        Money[] parts = Money.Create(100.00m, "USD").Value.Distribute(3);
+        Console.WriteLine($"  - ApplyPct(18%)={vatAmount}/{tryVatAmount.IsSuccess}, Allocate=[{shares[0]},{shares[1]},{shares[2]}], Distribute=[{parts[0]},{parts[1]},{parts[2]}]");
 
-        // Negate / Abs
-        var absVal = negMoney.Abs();
-        var negVal = usd100.Negate();
-        Console.WriteLine($"  - Abs(-$25)      : {absVal}");
-        Console.WriteLine($"  - Negate($100)   : {negVal}");
+        Console.WriteLine($"  - Comparisons: >={usd100 >= usd50}, <={usd50 <= usd100}, IsGreater={usd100.IsGreaterThan(usd50)}, IsLess={usd50.IsLessThan(usd100)}, GTE={usd100.IsGreaterThanOrEqual(usd50)}, LTE={usd50.IsLessThanOrEqual(usd100)}");
 
-        // Rounding
-        var rough = Money.Create(100.005m, "USD").Value;
-        var bankers = rough.Round();       // Banker's rounding (ToEven)
-        var commercial = rough.RoundCommercial(); // AwayFromZero
-        Console.WriteLine($"  - Round (banker)    : {bankers}");
-        Console.WriteLine($"  - Round (commercial): {commercial}");
-
-        // ApplyPercentage
-        var invoice100 = Money.Create(100.00m, "USD").Value;
-        var vatPct = Percentage.Create(18.0m).Value;
-        var vatAmount = invoice100.ApplyPercentage(vatPct);
-        Console.WriteLine($"  - $100 × 18% VAT : {vatAmount}");
-
-        // Allocate — Fowler anti-penny-loss
-        var shares = invoice100.Allocate(1, 1, 1);
-        Console.WriteLine($"  - $100 ÷ [1:1:1] → {shares[0]}, {shares[1]}, {shares[2]} (Total: {shares[0].Amount + shares[1].Amount + shares[2].Amount} USD)");
-
-        // Distribute — equal parts
-        var parts = Money.Create(100.00m, "USD").Value.Distribute(3);
-        Console.WriteLine($"  - $100 Distribute(3) → {parts[0]}, {parts[1]}, {parts[2]}");
-
-        // Comparison operators & methods
-        Console.WriteLine($"  - $100 > $50     : {usd100.IsGreaterThan(usd50)}");
-        Console.WriteLine($"  - $50  < $100    : {usd50.IsLessThan(usd100)}");
-        Console.WriteLine($"  - $100 >= $100   : {usd100.IsGreaterThanOrEqual(usd100)}");
-        Console.WriteLine($"  - $50  <= $100   : {usd50.IsLessThanOrEqual(usd100)}");
-        Console.WriteLine($"  - op $100 > $50  : {usd100 > usd50}");
-        Console.WriteLine($"  - op $50  < $100 : {usd50 < usd100}");
-
-        // ToString with format
-        Console.WriteLine($"  - Format N4      : {usd100.ToString("N4", null)}");
-        Console.WriteLine($"  - Format default : {usd100}");
-
-        // TryFormat
         Span<char> buf = stackalloc char[32];
         if (usd100.TryFormat(buf, out int written, "N2".AsSpan(), null))
         {
-            Console.WriteLine($"  - TryFormat N2   : {new string(buf[..written])}");
+            Console.WriteLine($"  - TryFormat N2 : {new string(buf[..written])}");
         }
 
-        // ─── 2. TaxRate — Tax Computation ─────────────────────────────────────────────
-        Console.WriteLine("\n[2. TaxRate — Sales Tax Computation]");
-        var itbis = TaxRate.Create(18.0m).Value;
-        var exempt = TaxRate.Exempt;
-        var baseAmount = 850.00m;
-        var baseMoney = Money.Create(baseAmount, "DOP").Value;
+        Console.WriteLine("\n[1b. TripleMoney — LC / FC / SC Multi-Currency Accounting]");
+        ExchangeRate usdToDop = ExchangeRate.Create(CurrencyCode.USD, CurrencyCode.DOP, 60.25m).Value;
+        ExchangeRate usdToEur = ExchangeRate.Create(CurrencyCode.USD, CurrencyCode.EUR, 0.92m).Value;
+        TripleMoney tm1 = TripleMoney.FromTransaction(Money.USD(100.00m), usdToDop, usdToEur).Value;
+        TripleMoney tm2 = TripleMoney.Create(Money.DOP(6025.00m), Money.USD(100.00m), Money.EUR(92.00m)).Value;
+        Result<TripleMoney> tmSumRes = tm1.TryAdd(tm2);
+        bool tmOutOk = tm1.TryAdd(tm2, out TripleMoney tmOut);
+        TripleMoney tmZero = TripleMoney.Zero(CurrencyCode.DOP, CurrencyCode.USD, CurrencyCode.EUR);
+        TripleMoney tmReconstituted = TripleMoney.Reconstitute(6025m, "DOP", 100m, "USD", 92m, "EUR");
+        Console.WriteLine($"  - FromTransaction : LC={tm1.LocalCurrency}, FC={tm1.ForeignCurrency}, SC={tm1.SystemCurrency}");
+        Console.WriteLine($"  - TryAdd(Result)  : IsSuccess={tmSumRes.IsSuccess}, OutOk={tmOutOk}, SumFC={tmOut.ForeignCurrency}, ZeroInit={tmZero.IsInitialized}, Recon={tmReconstituted.IsInitialized}");
 
-        Console.WriteLine($"  - ITBIS 18%        : {itbis} (IsExempt: {itbis.IsExempt})");
-        Console.WriteLine($"  - Exempt           : {exempt} (IsExempt: {exempt.IsExempt})");
-        Console.WriteLine($"  - Tax(decimal)     : {itbis.CalculateTax(baseAmount)} DOP");
-        Console.WriteLine($"  - Tax(Money)       : {itbis.CalculateTax(baseMoney)}");
+        Console.WriteLine("\n[2. TaxRate, DiscountRate & ExchangeRate]");
+        TaxRate vatRate18 = TaxRate.Create(18.0m).Value;
+        Money baseMoney = Money.Create(850.00m, "DOP").Value;
+        Console.WriteLine($"  - TaxRate Exempt={TaxRate.Exempt.IsExempt}, Tax(dec)={vatRate18.CalculateTax(850m)}, Tax(Money)={vatRate18.CalculateTax(baseMoney)}");
 
-        // ─── 3. DiscountRate — Commercial Discounts ───────────────────────────────────
-        Console.WriteLine("\n[3. DiscountRate — Commercial Discount Application]");
-        var discount10 = DiscountRate.Create(10.0m).Value;
-        var noDiscount = DiscountRate.None;
-        var priceBase = 500.00m;
-        var priceMoney = Money.Create(priceBase, "USD").Value;
+        DiscountRate discount10 = DiscountRate.Create(10.0m).Value;
+        Console.WriteLine($"  - Discount None={DiscountRate.None.IsZero}, Disc(dec)={discount10.CalculateDiscount(500m)}, Disc(Money)={discount10.CalculateDiscount(Money.USD(500m))}, Apply(Money)={discount10.ApplyTo(Money.USD(500m))}");
 
-        Console.WriteLine($"  - Discount 10%          : {discount10} (IsZero: {discount10.IsZero})");
-        Console.WriteLine($"  - No Discount           : {noDiscount} (IsZero: {noDiscount.IsZero})");
-        Console.WriteLine($"  - Discount(decimal)     : {discount10.CalculateDiscount(priceBase)}");
-        Console.WriteLine($"  - ApplyTo(decimal)      : {discount10.ApplyTo(priceBase)} (net price)");
-        Console.WriteLine($"  - ApplyTo(Money)        : {discount10.ApplyTo(priceMoney)} (net price)");
+        Money dopConverted = usdToDop.Convert(Money.USD(100m)).Value;
+        Money dopCustomScale = usdToDop.Convert(Money.USD(100m), 4).Value;
+        ExchangeRate dopToUsd = usdToDop.Inverse().Value;
+        Console.WriteLine($"  - Convert={dopConverted}, Convert(4dec)={dopCustomScale}, Inverse={dopToUsd}");
 
-        // ─── 4. ExchangeRate — Currency Conversion ───────────────────────────────────
-        Console.WriteLine("\n[4. ExchangeRate — Convert and Inverse]");
-        var usdToDop = ExchangeRate.Create(CurrencyCode.USD, CurrencyCode.DOP, 60.25m).Value;
-        var amountUsd = Money.Create(100.00m, CurrencyCode.USD).Value;
+        Console.WriteLine("\n[3. ContactInfo, Email, FullName, and Quantity]");
+        ContactInfo contact = ContactInfo.Create("ops@enterprise.com", "+1-809-555-0100", "+1-809-555-0199", "https://enterprise.com").Value;
+        ContactInfo updatedContact = contact
+            .WithEmail("billing@enterprise.com").Value
+            .WithPhone("+1-809-555-0200").Value
+            .WithSecondaryPhone("+1-809-555-0299").Value
+            .WithWebsite("https://billing.enterprise.com").Value;
+        Console.WriteLine($"  - ContactInfo Masked : {updatedContact.ToMaskedString()} (Empty.HasAny={ContactInfo.Empty.HasAnyContact})");
 
-        // Convert
-        var convertResult = usdToDop.Convert(amountUsd);
-        if (convertResult.IsSuccess)
-        {
-            Console.WriteLine($"  - $100 USD → DOP  : {convertResult.Value}");
-        }
+        Email email = Email.Create("john.doe@enterprise.com").Value;
+        Console.WriteLine($"  - Email Local={email.LocalPart}, Domain={email.Domain}, Masked={email.Masked()}");
 
-        // Inverse
-        var inverseResult = usdToDop.Inverse();
-        if (inverseResult.IsSuccess)
-        {
-            Console.WriteLine($"  - Inverse USD/DOP : {inverseResult.Value}");
-            var dopAmount = Money.Create(6025.00m, CurrencyCode.DOP).Value;
-            var backToUsd = inverseResult.Value.Convert(dopAmount);
-            if (backToUsd.IsSuccess)
-            {
-                Console.WriteLine($"  - RD$6025 → USD   : {backToUsd.Value}");
-            }
-        }
+        FullName fullNameStr = FullName.Create("Erickson", "Lopez").Value;
+        FullName fullNameTyped = FullName.Create(FirstName.Create("Maria").Value, LastName.Create("Gonzalez").Value, MiddleName.Create("Fernanda").Value).Value;
+        Console.WriteLine($"  - FullName(str)={fullNameStr}, FullName(typed)={fullNameTyped}");
 
-        // ─── 5. Email — LocalPart, Domain, Masked ─────────────────────────────────────
-        Console.WriteLine("\n[5. Email — LocalPart, Domain, and Masked()]");
-        var email = Email.Create("john.doe@enterprise.com").Value;
-        Console.WriteLine($"  - Value      : {email.Value}");
-        Console.WriteLine($"  - LocalPart  : {email.LocalPart}");
-        Console.WriteLine($"  - Domain     : {email.Domain}");
-        Console.WriteLine($"  - Masked()   : {email.Masked()}");
-        Console.WriteLine($"  - ToString() : {email}  (struct, no mask on ToString)");
+        Quantity q30 = Quantity.Create(30).Value;
+        Quantity q10 = Quantity.Create(10).Value;
+        DecimalQuantity dqPos = DecimalQuantity.CreatePositive(12.5m, 3).Value;
+        UnitConversionFactor factor = UnitConversionFactor.Create(12m).Value;
+        UnitConversionFactor invFactor = factor.Invert().Value;
+        Console.WriteLine($"  - Quantity: 30+10={q30.Add(q10).Value.Value}, 30-10={q30.Subtract(q10).Value.Value}, DecimalQty={dqPos.Value}, FactorInvert={invFactor.Ratio}");
 
-        // ─── 6. FullName — Overloads and Component Properties ─────────────────────────
-        Console.WriteLine("\n[6. FullName — Create Overloads and Component Properties]");
+        // ─── 4. Logistics: MassWeight, PhysicalDimensions, ProductDimensions & Barcodes ─
+        Console.WriteLine("\n[4. Logistics: MassWeight, PhysicalDimensions, and GS1 Barcodes]");
+        MassWeight wKg = MassWeight.FromKilograms(2.5m).Value;
+        MassWeight wG = MassWeight.FromGrams(2500m).Value;
+        MassWeight wLb = MassWeight.FromPounds(5.5m).Value;
+        MassWeight wOz = MassWeight.FromOunces(16m).Value;
+        Console.WriteLine($"  - MassWeight: kg={wKg.ToKilograms()}, g={wKg.ToGrams()}, lb={wLb.ToPounds()}, oz={wOz.ToOunces()}, SameMass(2.5kg==2500g)={wKg.HasSameMassAs(wG)}, Convert={wG.ConvertTo(WeightUnit.Kilogram)}");
 
-        // Overload 1: strings
-        var fullNameStr = FullName.Create("Erickson", "Lopez").Value;
-        Console.WriteLine($"  - FullName(str)    : {fullNameStr}");
-        Console.WriteLine($"  - Value            : {fullNameStr.Value}");
+        PhysicalDimensions box = PhysicalDimensions.Create(40m, 30m, 20m, DimensionUnit.Centimeter, wKg).Value;
+        PhysicalDimensions boxInMeters = box.ConvertTo(DimensionUnit.Meter);
+        MassWeight volWeight = box.CalculateVolumetricWeight(5000m).Value;
+        MassWeight chargeWeight = box.CalculateChargeableWeight(5000m).Value;
+        ProductDimensions prodDims = ProductDimensions.Create(40m, 30m, 20m, 2.5m).Value;
+        decimal prodVolKg = prodDims.CalculateVolumetricWeightKg(5000m).Value;
+        Console.WriteLine($"  - PhysicalDimensions: {box} -> Meters={boxInMeters}, Vol={volWeight}, Chargeable={chargeWeight}, ProductVolKg={prodVolKg}");
 
-        // Overload 2: strongly-typed name components
-        var firstNameResult = FirstName.Create("Maria");
-        var lastNameResult = LastName.Create("Gonzalez");
-        var middleNameResult = MiddleName.Create("Fernanda");
-        if (firstNameResult.IsSuccess && lastNameResult.IsSuccess && middleNameResult.IsSuccess)
-        {
-            var fullNameTyped = FullName.Create(firstNameResult.Value, lastNameResult.Value, middleNameResult.Value).Value;
-            Console.WriteLine($"  - FullName(typed)  : {fullNameTyped}");
-            Console.WriteLine($"  - FirstName.Value  : {fullNameTyped.FirstName.Value}");
-            Console.WriteLine($"  - MiddleName.Value : {fullNameTyped.MiddleName?.Value}");
-            Console.WriteLine($"  - LastName.Value   : {fullNameTyped.LastName.Value}");
-        }
+        // GS1 GTIN-13 & Retail Scale Barcode
+        int gtinCheck = RetailScaleBarcodeParser.ComputeGs1CheckDigit("750103131130".AsSpan());
+        string gtin13 = $"750103131130{gtinCheck}";
+        bool isValidGs1 = RetailScaleBarcodeParser.IsValidGs1CheckDigit(gtin13.AsSpan()) && Barcode.IsValidGs1CheckDigit(gtin13.AsSpan());
+        Barcode gtinBarcode = Barcode.CreateGtin(gtin13.AsSpan()).Value;
+        Barcode weightedBarcode = Barcode.Create(gtin13, enforceGs1CheckDigitForNumeric: true).Value;
 
-        // ─── 7. Quantity — Arithmetic ─────────────────────────────────────────────────
-        Console.WriteLine("\n[7. Quantity — Add, Subtract, IsZero, Zero]");
-        var q30 = Quantity.Create(30).Value;
-        var q10 = Quantity.Create(10).Value;
+        int scaleCheck = RetailScaleBarcodeParser.ComputeGs1CheckDigit("210012301500".AsSpan());
+        string scaleCode = $"210012301500{scaleCheck}";
+        Barcode scaleBarcode = Barcode.CreateWeighted(scaleCode.AsSpan()).Value;
+        bool parsedScale = scaleBarcode.TryParseRetailScale(out RetailScaleBarcodeData scaleData, RetailScaleEncodingMode.WeightGrams);
+        RetailScaleBarcodeData directScale = RetailScaleBarcodeParser.Parse(scaleCode.AsSpan(), RetailScaleEncodingMode.AutoByPrefix29).Value;
+        Console.WriteLine($"  - Barcodes: GTIN={gtinBarcode}({gtinBarcode.Symbology}), ValidGS1={isValidGs1}, Weighted={weightedBarcode}, ScaleParsed={parsedScale}(PLU={scaleData.ItemPlu}, Weight={directScale.EmbeddedWeight}kg)");
 
-        var addResult = q30.Add(q10);
-        if (addResult.IsSuccess)
-            Console.WriteLine($"  - 30 + 10    : {addResult.Value.Value}");
+        Console.WriteLine("\n[5. Commercial Payment Terms & Spanish Legal Formatting]");
+        var invoiceDay = new DateOnly(2026, 8, 1);
+        var paymentDay = new DateOnly(2026, 8, 5);
+        StandardPaymentTerm slice1 = StandardPaymentTerm.Create(dueDays: 30, discountDays: 10, discountPercentage: 2m, paymentPercentage: 50m).Value;
+        DateDrivenPaymentTerm slice2 = DateDrivenPaymentTerm.Create(dueDayOfMonth: 15, cutoffDays: 5, monthsAfterInvoice: 1, discountDayOfMonth: 10, discountPercentage: 1m, isEndOfMonth: false, paymentPercentage: 50m).Value;
+        Money[] installments = PaymentTermSchedule.AllocateInstallments(Money.USD(100.01m), [slice1, slice2]).Value;
+        Console.WriteLine($"  - Slice1 Due={slice1.CalculateDueDate(invoiceDay)}, DiscExp={slice1.CalculateDiscountExpirationDate(invoiceDay)}, DiscAmt={slice1.CalculateDiscountAmount(100.01m, paymentDay, invoiceDay)}, Net={slice1.CalculateNetPayableAmount(100.01m, paymentDay, invoiceDay)}");
+        Console.WriteLine($"  - Slice2 Due={slice2.CalculateDueDate(invoiceDay)}, DiscExp={slice2.CalculateDiscountExpirationDate(invoiceDay)}, DiscAmt={slice2.CalculateDiscountAmount(100.01m, paymentDay, invoiceDay)}");
+        Console.WriteLine($"  - Penny-Exact Installments: {installments[0]} + {installments[1]}");
 
-        var subResult = q30.Subtract(q10);
-        if (subResult.IsSuccess)
-            Console.WriteLine($"  - 30 - 10    : {subResult.Value.Value}");
+        CurrencyLiteralProfile dopProfile = CurrencyLiteralProfile.ResolveOrDefault("DOP");
+        string wordsMoney = SpanishMoneyInWords.Format(Money.DOP(1250.50m), includeSonPrefix: true).Value;
+        string wordsDecimal = SpanishMoneyInWords.Format(1250.50m, dopProfile, includeSonPrefix: false).Value;
+        Console.WriteLine($"  - Legal Check Literal (Money)   : {wordsMoney}");
+        Console.WriteLine($"  - Legal Check Literal (Decimal) : {wordsDecimal}");
 
-        var overdrawnResult = q10.Subtract(q30);
-        Console.WriteLine($"  - 10 - 30 err: [{overdrawnResult.Error.Code}]");
+        Console.WriteLine("\n[6. Supply Chain, Identity, Banking & Security Value Objects]");
+        SKU sku = SKU.Create("PROD-WORKSTATION-PRO").Value;
+        WarehouseCode warehouse = WarehouseCode.Create("WH-CENTRAL-01").Value;
+        BatchNumber batch = BatchNumber.Create("LOT-202608-A").Value;
+        SerialNumber serial = SerialNumber.Create("SN-A1B2C3D4E5").Value;
+        SupplierCode supplier = SupplierCode.Create("SUP-4410").Value;
+        ReceiptNumber receipt = ReceiptNumber.Create("REC-2026-0091").Value;
+        DocumentNumber docNum = DocumentNumber.Create("DOC-01-00000042").Value;
+        ReferenceNumber refNum = ReferenceNumber.Create("REF-987654").Value;
+        ExternalReference extRef = ExternalReference.Create("EXT-ERP-7781").Value;
+        SalesChannelCode channel = SalesChannelCode.Create("ECOMMERCE_PORTAL").Value;
+        EmployeeCode empCode = EmployeeCode.Create("EMP-0042").Value;
+        DepartmentName dept = DepartmentName.Create("Platform Engineering").Value;
+        PositionTitle position = PositionTitle.Create("Principal Architect").Value;
+        DisplayName displayName = DisplayName.Create("E. Lopez").Value;
+        NationalId nationalId = NationalId.Create("001-1234567-8").Value;
+        PassportNumber passport = PassportNumber.Create("P98765432").Value;
+        SwiftBic swift = SwiftBic.Create("DEUTDEFF500").Value;
+        VehicleVin vin = VehicleVin.Create("1HGCM82633A004352").Value;
 
-        Console.WriteLine($"  - Zero.IsZero: {Quantity.Zero.IsZero}");
-        Console.WriteLine($"  - q30.IsZero : {q30.IsZero}");
+        Console.WriteLine($"  - Supply Chain : SKU={sku}, WH={warehouse}, Batch={batch}, Serial={serial}, Supplier={supplier}");
+        Console.WriteLine($"  - Operations   : Doc={docNum}, Receipt={receipt}, Ref={refNum}, Ext={extRef}, Channel={channel}");
+        Console.WriteLine($"  - Identity/Org : {displayName} ({empCode}, {position} in {dept}), NatId={nationalId}, Passport={passport}");
+        Console.WriteLine($"  - Transport/Fin: SWIFT={swift} (Bank={swift.BankCode}), VIN={vin} (WMI={vin.Wmi}, Year={vin.ModelYear})");
 
-        // ─── 8. Supply Chain ──────────────────────────────────────────────────────────
-        Console.WriteLine("\n[8. Supply Chain and Traceability]");
-        var sku = SKU.Create("PROD-MACBOOK-M3-PRO").Value;
-        var barcode = Barcode.Create("7501031311309").Value;
-        var qty = Quantity.Create(45).Value;
-        var warehouse = WarehouseCode.Create("WH-CENTRAL-01").Value;
-        var batch = BatchNumber.Create("LOT-202608-A").Value;
-        var serial = SerialNumber.Create("SN-A1B2C3D4E5").Value;
-
-        Console.WriteLine($"  - SKU        : {sku}");
-        Console.WriteLine($"  - Barcode    : {barcode}");
-        Console.WriteLine($"  - Quantity   : {qty.Value} units");
-        Console.WriteLine($"  - Warehouse  : {warehouse}");
-        Console.WriteLine($"  - Batch      : {batch}");
-        Console.WriteLine($"  - Serial     : {serial}");
-
-        // ─── 9. Commercial Operations ─────────────────────────────────────────────────
-        Console.WriteLine("\n[9. Commercial Operations, Identity, and Address]");
-        var customerCode = CustomerCode.Create("CUST-9921").Value;
-        var orderNum = OrderNumber.Create("ORD-2026-8832").Value;
-        var channel = SalesChannelCode.Create("ECOMMERCE_PORTAL").Value;
-        var invoiceNum = DocumentNumber.Create("FAC-B01-00000042").Value;
-        var refNum = ReferenceNumber.Create("REF-PAYPAL-987654").Value;
-
-        Console.WriteLine($"  - Order      : {orderNum} by {customerCode} via {channel}");
-        Console.WriteLine($"  - Invoice    : {invoiceNum} (Ref: {refNum})");
-
-        var totalInvoice = Money.Create(100.00m, "USD").Value;
-        var allocShares = totalInvoice.Allocate(1, 1, 1);
-        Console.WriteLine($"  - Allocating $100.00 into 3 parts (1:1:1):");
-        Console.WriteLine($"    Part 1 : {allocShares[0]}");
-        Console.WriteLine($"    Part 2 : {allocShares[1]}");
-        Console.WriteLine($"    Part 3 : {allocShares[2]}");
-        Console.WriteLine($"    Total  : {allocShares[0].Amount + allocShares[1].Amount + allocShares[2].Amount} USD");
-
-        // ─── 10. Identity and Address ─────────────────────────────────────────────────
-        Console.WriteLine("\n[10. Identity, Employees, and Composite Address]");
-        var fullName = FullName.Create("Erickson", "Lopez").Value;
-        var company = CompanyName.Create("EricksonLopez Software Solutions").Value;
-        var position = PositionTitle.Create("Principal Software Architect").Value;
-        var dept = DepartmentName.Create("Cloud Architecture & Security").Value;
-        var nationalId = NationalId.Create("001-1234567-8").Value;
-        var passport = PassportNumber.Create("RD98765432").Value;
-
-        var countryDo = Country.Create("DO").Value;
-        var postal = PostalCode.Create("10148").Value;
-        var address = Address.Create(
-            street: "Av. Winston Churchill #1099, Torre Empresarial",
-            city: "Santo Domingo",
-            province: "Distrito Nacional",
-            country: countryDo,
-            postalCode: postal).Value;
-
-        Console.WriteLine($"  - Employee    : {fullName} ({position} in {dept})");
-        Console.WriteLine($"  - Company     : {company}");
-        Console.WriteLine($"  - National ID : {nationalId} (Masked in logs)");
-        Console.WriteLine($"  - Passport    : {passport} (Masked in logs)");
-        Console.WriteLine($"  - Address     : {address}");
+        return Task.CompletedTask;
     }
 }

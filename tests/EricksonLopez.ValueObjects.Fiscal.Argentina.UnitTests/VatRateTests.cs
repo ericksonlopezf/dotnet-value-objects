@@ -20,10 +20,10 @@ public sealed class VatRateTests
         VatRate.Zero.ToString().Should().Be("0%");
 
         // 2.5%
-        VatRate.Rate2_5.Percentage.Should().Be(2.5m);
-        VatRate.Rate2_5.Fraction.Should().Be(0.025m);
-        VatRate.Rate2_5.Description.Should().Be("2.5% - Diferencial");
-        VatRate.Rate2_5.ToString().Should().Be("2.5%");
+        VatRate.Rate2Point5.Percentage.Should().Be(2.5m);
+        VatRate.Rate2Point5.Fraction.Should().Be(0.025m);
+        VatRate.Rate2Point5.Description.Should().Be("2.5% - Diferencial");
+        VatRate.Rate2Point5.ToString().Should().Be("2.5%");
 
         // 5%
         VatRate.Rate5.Percentage.Should().Be(5m);
@@ -31,9 +31,9 @@ public sealed class VatRateTests
         VatRate.Rate5.Description.Should().Be("5% - Reducida especial");
 
         // 10.5%
-        VatRate.Rate10_5.Percentage.Should().Be(10.5m);
-        VatRate.Rate10_5.Fraction.Should().Be(0.105m);
-        VatRate.Rate10_5.Description.Should().Be("10.5% - Reducida");
+        VatRate.Rate10Point5.Percentage.Should().Be(10.5m);
+        VatRate.Rate10Point5.Fraction.Should().Be(0.105m);
+        VatRate.Rate10Point5.Description.Should().Be("10.5% - Reducida");
 
         // 21%
         VatRate.Rate21.Percentage.Should().Be(21m);
@@ -134,7 +134,7 @@ public sealed class VatRateTests
     [Fact]
     public void VatRate_ComparisonsAndOperators_Exhaustive()
     {
-        var a = VatRate.Rate10_5; // 10.5
+        var a = VatRate.Rate10Point5; // 10.5
         var aCopy = VatRate.Create(10.5m).Value;
         var b = VatRate.Rate21;   // 21
 

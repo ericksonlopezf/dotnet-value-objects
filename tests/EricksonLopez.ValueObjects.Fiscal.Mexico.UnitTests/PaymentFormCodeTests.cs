@@ -2,9 +2,8 @@
 using System;
 using System.Globalization;
 using AwesomeAssertions;
-using EricksonLopez.Result;
+using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.Fiscal.Mexico;
-using EricksonLopez.ValueObjects.UnitTests;
 using Xunit;
 
 namespace EricksonLopez.ValueObjects.Fiscal.Mexico.UnitTests;
@@ -24,6 +23,7 @@ public sealed class PaymentFormCodeTests
         var result = PaymentFormCode.Create(input);
 
         result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeAssignableTo<IValueObject<PaymentFormCode>>();
         result.Value.Code.Should().Be(input.Trim());
         result.Value.Description.Should().Be(expectedDescription);
         result.Value.IsDeferred.Should().Be(isDeferred);
@@ -42,6 +42,7 @@ public sealed class PaymentFormCodeTests
     }
 
     [Theory]
+    [InlineData("00")]
     [InlineData("invalid")]
     [InlineData("1")]
     [InlineData("100")]
@@ -57,26 +58,50 @@ public sealed class PaymentFormCodeTests
         result.Error.Code.Should().StartWith("PaymentFormCode.Invalid");
     }
 
+    [Fact]
+    public void Create_OversizedOrControlDescription_ReturnsError()
+    {
+        PaymentFormCode.Create("05 - " + new string('X', 200)).Error.Code.Should().Be("PaymentFormCode.InvalidLength");
+        PaymentFormCode.Create("05 - ").Error.Code.Should().Be("PaymentFormCode.InvalidDescription");
+        PaymentFormCode.Create("05 - Bad\0Desc").Error.Code.Should().Be("PaymentFormCode.InvalidDescription");
+        PaymentFormCode.Create("05 - Bad\uD800Desc").Error.Code.Should().Be("PaymentFormCode.InvalidDescription");
+    }
+
     [Theory]
-    [InlineData("00")]
-    [InlineData("05")]
-    [InlineData("98")]
-    public void Create_UnknownButValidFormatCode_ReturnsDynamicCatalog(string input)
+    [InlineData("٠١")]
+    [InlineData("９９")]
+    public void Create_NonAsciiDigits_ReturnsInvalidCharactersError(string input)
     {
         var result = PaymentFormCode.Create(input);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("PaymentFormCode.InvalidCharacters");
+    }
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Code.Should().Be(input);
-        result.Value.Description.Should().Be("Forma de Pago (Catálogo Dinámico)");
-        result.Value.IsDeferred.Should().BeFalse();
+    [Theory]
+    [InlineData("05")]
+    [InlineData("98")]
+    public void Create_UnknownButValidFormatCode_ReturnsDynamicCatalog_WithCodeBasedEquality(string input)
+    {
+        var bare = PaymentFormCode.Create(input).Value;
+        var withDesc = PaymentFormCode.Create($"{input} - Monedero electrónico").Value;
+
+        bare.Code.Should().Be(input);
+        bare.Description.Should().Be("Payment Form (Dynamic Catalog)");
+        bare.IsDeferred.Should().BeFalse();
+
+        (bare == withDesc).Should().BeTrue();
+        bare.Equals(withDesc).Should().BeTrue();
+        bare.GetHashCode().Should().Be(withDesc.GetHashCode());
+        bare.CompareTo(withDesc).Should().Be(0);
     }
 
     [Fact]
-    public void PaymentFormCode_DefaultState_ComparisonOperators()
+    public void PaymentFormCode_DefaultState_ComparisonOperatorsAndNonGenericComparable()
     {
         var p1 = PaymentFormCode.Cash;
         var p2 = PaymentFormCode.ToBeDefined;
         var p1Clone = PaymentFormCode.Create("01").Value;
+        PaymentFormCode def = default;
 
         (p1 < p2).Should().BeTrue();
         (p1 <= p2).Should().BeTrue();
@@ -90,6 +115,17 @@ public sealed class PaymentFormCodeTests
         p1.CompareTo(p2).Should().BeNegative();
         p2.CompareTo(p1).Should().BePositive();
         p1.CompareTo(p1Clone).Should().Be(0);
+
+        def.CompareTo(default).Should().Be(0);
+        def.Equals(default).Should().BeTrue();
+        def.GetHashCode().Should().Be(0);
+        def.CompareTo(p1).Should().BeNegative();
+        p1.CompareTo(def).Should().BePositive();
+
+        ((IComparable)p1).CompareTo(null).Should().Be(1);
+        ((IComparable)p1).CompareTo(p2).Should().BeNegative();
+        Action wrongType = () => ((IComparable)p1).CompareTo("wrong");
+        wrongType.Should().Throw<ArgumentException>();
     }
 
     [Fact]
@@ -107,11 +143,16 @@ public sealed class PaymentFormCodeTests
         PaymentFormCode.TryParse("01".AsSpan(), null, out var tryRes2).Should().BeTrue();
         tryRes2.Code.Should().Be("01");
 
-        Action invalidParseStr = () => PaymentFormCode.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid PaymentFormCode: 'invalid'.");
+        Action nullParse = () => PaymentFormCode.Parse(null!, CultureInfo.InvariantCulture);
+        nullParse.Should().Throw<ArgumentNullException>();
 
-        Action invalidParseSpan = () => PaymentFormCode.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid PaymentFormCode: 'invalid'.");
+        Action invalidParseStr = () => PaymentFormCode.Parse("secret-form", CultureInfo.InvariantCulture);
+        invalidParseStr.Should().Throw<FormatException>()
+            .Which.Message.Should().NotContain("secret-form");
+
+        Action invalidParseSpan = () => PaymentFormCode.Parse("secret-form".AsSpan(), CultureInfo.InvariantCulture);
+        invalidParseSpan.Should().Throw<FormatException>()
+            .Which.Message.Should().NotContain("secret-form");
 
         PaymentFormCode.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(PaymentFormCode));
@@ -122,8 +163,26 @@ public sealed class PaymentFormCodeTests
         PaymentFormCode.TryParse("invalid".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(PaymentFormCode));
     }
+
+    [Fact]
+    public void Create_MismatchedDescription_ReturnsFailure()
+    {
+        var res = PaymentFormCode.Create("01 - Fake Description");
+        res.IsFailure.Should().BeTrue();
+        res.Error.Code.Should().Be("PaymentFormCode.InvalidDescription");
+        res.Error.Description.Should().NotContain("Fake Description");
+
+        var emptySep = PaymentFormCode.Create(" - ");
+        emptySep.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(PaymentFormCode).Code.Should().Be(string.Empty);
+        default(PaymentFormCode).Description.Should().Be(string.Empty);
+        default(PaymentFormCode).ToString().Should().Be(string.Empty);
+        default(PaymentFormCode).IsInitialized.Should().BeFalse();
+        PaymentFormCode.Cash.IsInitialized.Should().BeTrue();
+    }
 }
-
-
-
-

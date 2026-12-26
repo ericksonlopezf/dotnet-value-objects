@@ -37,11 +37,15 @@ public sealed class CaeTests
         result.Error.Code.Should().Be("Cae.InvalidLength");
     }
 
-    [Fact]
-    public void Create_InvalidCharacters_ReturnsError()
+    [Theory]
+    [InlineData("1234567890123A")]
+    [InlineData("١٢٣٤٥٦٧٨٩٠١٢٣٤")]
+    [InlineData("１２３４５６７８９０１２３４")]
+    [InlineData("١٢٣٤٥٦٧٨٩٠١٢٣٤ (Vto: 2026-12-31)")]
+    public void Create_InvalidCharacters_ReturnsError(string invalid)
     {
         var exp = new DateOnly(2026, 12, 31);
-        var result = Cae.Create("1234567890123A", exp);
+        var result = Cae.Create(invalid, exp);
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Cae.InvalidCharacters");
     }

@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>Dapper TypeHandler adapters for persistence of EricksonLopez.ValueObjects in relational databases like PostgreSQL.</Description>
-    <PackageTags>$(CommonPackageTags);dapper;micro-orm;orm;type-handler;sql;persistence;data-access;native-aot</PackageTags>
+    <PackageTags>$(CommonPackageTags);dapper;micro-orm;orm;type-handler;sql;persistence;data-access</PackageTags>
+    <!-- EX-AOT-PARTIAL: TypeHandler implementations are AOT-safe; upstream Dapper.SqlMapper.AddTypeHandler uses MakeGenericType internally. -->
   </PropertyGroup>
 
   <ItemGroup>

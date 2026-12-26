@@ -1,7 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
 using System.Collections.Immutable;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -10,6 +8,11 @@ namespace EricksonLopez.ValueObjects.Analyzers;
 /// <summary>
 /// Provides a Roslyn diagnostic analyzer that enforces Value Objects declare private or protected constructors.
 /// </summary>
+/// <remarks>
+/// Reports diagnostic <c>ELVO001</c> when a type decorated with <c>ValueObjectAttribute</c> or deriving from
+/// <c>ValueObject</c> exposes a non-private (or non-protected on abstract base types) constructor, ensuring instantiation
+/// goes through validated static factories.
+/// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ValueObjectConstructorAnalyzer : DiagnosticAnalyzer
 {
@@ -25,7 +28,8 @@ public sealed class ValueObjectConstructorAnalyzer : DiagnosticAnalyzer
         "Architecture.Domain",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Constructors of Value Objects in Domain-Driven Design must be private (or protected for abstract base types) to prevent instantiation in invalid states and enforce static factory methods.");
+        description: "Constructors of Value Objects in Domain-Driven Design must be private (or protected for abstract base types) to prevent instantiation in invalid states and enforce static factory methods.",
+        helpLinkUri: "https://github.com/ericksonlopezf/dotnet-value-objects/blob/main/docs/rules/elvo001.md");
 
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
@@ -35,63 +39,55 @@ public sealed class ValueObjectConstructorAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        context.RegisterSymbolAction(AnalyzeNamedType, SymbolKind.NamedType);
+        context.RegisterCompilationStartAction(static startContext =>
+        {
+            var symbols = ValueObjectSymbols.TryCreate(startContext.Compilation);
+            if (symbols is null)
+            {
+                return;
+            }
+
+            startContext.RegisterSymbolAction(ctx => AnalyzeNamedType(ctx, symbols), SymbolKind.NamedType);
+        });
     }
 
-    private static void AnalyzeNamedType(SymbolAnalysisContext context)
+    private static void AnalyzeNamedType(SymbolAnalysisContext context, ValueObjectSymbols symbols)
     {
-        var namedTypeSymbol = (INamedTypeSymbol)context.Symbol;
-
-        bool isValueObject = namedTypeSymbol.AllInterfaces.Any(i => i.Name == "IValueObject");
-        if (!isValueObject)
+        var namedType = (INamedTypeSymbol)context.Symbol;
+        if (!symbols.IsValueObject(namedType))
         {
-            for (var baseType = namedTypeSymbol.BaseType; baseType is not null && !isValueObject; baseType = baseType.BaseType)
-            {
-                if (baseType.Name is "ValueObject" or "SingleValueObject" or "StringValueObject")
-                {
-                    isValueObject = true;
-                }
-            }
+            return;
         }
 
-        if (!isValueObject)
+        foreach (var ctor in namedType.InstanceConstructors)
         {
-            isValueObject = namedTypeSymbol.GetAttributes().Any(a => a.AttributeClass?.Name is "ValueObjectAttribute" or "ValueObject");
-        }
-
-        if (!isValueObject) return;
-
-        foreach (var constructor in namedTypeSymbol.Constructors)
-        {
-            if (constructor.IsImplicitlyDeclared)
+            if (namedType.TypeKind == TypeKind.Struct &&
+                ctor.IsImplicitlyDeclared &&
+                ctor.Parameters.Length == 0)
             {
-                if (namedTypeSymbol.IsReferenceType)
-                {
-                    var loc = namedTypeSymbol.Locations[0];
-                    var diag = Diagnostic.Create(
-                        Rule,
-                        loc,
-                        namedTypeSymbol.Name);
-                    context.ReportDiagnostic(diag);
-                }
                 continue;
             }
 
-            // Allow private constructors, or protected constructors if the type is abstract
-            bool isAllowed = constructor.DeclaredAccessibility == Accessibility.Private
-                             || (namedTypeSymbol.IsAbstract && constructor.DeclaredAccessibility == Accessibility.Protected);
+            if (namedType.IsRecord &&
+                ctor.IsImplicitlyDeclared &&
+                ctor.Parameters.Length == 1 &&
+                SymbolEqualityComparer.Default.Equals(ctor.Parameters[0].Type, namedType))
+            {
+                continue;
+            }
+
+            bool isAllowed = ctor.DeclaredAccessibility == Accessibility.Private ||
+                (namedType.IsAbstract &&
+                 (ctor.DeclaredAccessibility == Accessibility.Protected ||
+                  ctor.DeclaredAccessibility == Accessibility.ProtectedAndInternal));
 
             if (!isAllowed)
             {
-                var location = constructor.Locations[0];
-                var diagnostic = Diagnostic.Create(
-                    Rule,
-                    location,
-                    namedTypeSymbol.Name);
-                context.ReportDiagnostic(diagnostic);
+                var location = ctor.IsImplicitlyDeclared || ctor.Locations.IsEmpty
+                    ? namedType.Locations[0]
+                    : ctor.Locations[0];
+                context.ReportDiagnostic(Diagnostic.Create(Rule, location, namedType.Name));
             }
         }
     }
 }
-
-

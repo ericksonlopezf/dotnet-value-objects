@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>FsCheck property-based Arbitrary generators and deterministic shrinkers for EricksonLopez.ValueObjects and Dominican Republic fiscal primitives (Money, Percentage, RNC Modulo-11, Cedula Luhn).</Description>
+    <PackageTags>$(CommonPackageTags);fscheck;property-based-testing;testing;dominican-republic;rnc;national-id;money</PackageTags>
+    <!-- EX-AOT-PARTIAL: Test-only package referencing FsCheck 3.4.0 (unsigned F# reflection/expression-based property generator; not NativeAOT-compatible). -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <!-- FsCheck 3.4.0 is an unsigned third-party test dependency exposed in Arbitrary<T> return types. -->
+    <NoWarn>$(NoWarn);CS8002</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EricksonLopez.ValueObjects\EricksonLopez.ValueObjects.csproj" />
+    <PackageReference Include="FsCheck" />
+  </ItemGroup>
+</Project>

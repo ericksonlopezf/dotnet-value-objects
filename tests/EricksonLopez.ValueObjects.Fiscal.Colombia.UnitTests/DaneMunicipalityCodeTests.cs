@@ -46,6 +46,8 @@ public sealed class DaneMunicipalityCodeTests
     [InlineData("11 01")]
     [InlineData("11-01")]
     [InlineData("ABCDE")]
+    [InlineData("١١٠٠١")]
+    [InlineData("１１００１")]
     public void Create_InvalidCharacters_ReturnsError(string input)
     {
         var result = DaneMunicipalityCode.Create(input);
@@ -85,10 +87,10 @@ public sealed class DaneMunicipalityCodeTests
         tryRes2.Code.Should().Be("11001");
 
         Action invalidParseStr = () => DaneMunicipalityCode.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid DANE code: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("The DANE municipality code must contain exactly 5 numeric digits.");
 
         Action invalidParseSpan = () => DaneMunicipalityCode.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid DANE code: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("The DANE municipality code must contain exactly 5 numeric digits.");
 
         DaneMunicipalityCode.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(DaneMunicipalityCode));

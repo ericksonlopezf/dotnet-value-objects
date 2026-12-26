@@ -1,14 +1,11 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
-using System.Threading;
 using System.Threading.Tasks;
-
-namespace EricksonLopez.ValueObjects.Analyzers.UnitTests;
-
 using AwesomeAssertions;
 using EricksonLopez.ValueObjects.Analyzers;
 using Microsoft.CodeAnalysis;
 using Xunit;
+
+namespace EricksonLopez.ValueObjects.Analyzers.UnitTests;
 
 public sealed class ValueObjectImmutabilityAnalyzerTests
 {
@@ -32,8 +29,7 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using EricksonLopez.ValueObjects;
 
         public sealed class MySampleVo : IValueObject
         {
@@ -50,12 +46,13 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject<TSelf> {}
+        using System;
+        using EricksonLopez.ValueObjects;
 
         public sealed class MySampleVo : IValueObject<MySampleVo>
         {
             public int Value { get; set; }
+            public bool Equals(MySampleVo? other) => other is not null;
         }
         """;
 
@@ -68,10 +65,9 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class ValueObject {}
-
-        public sealed class ComplexAddress : ValueObject
+        public sealed record ComplexAddress : ValueObject
         {
             public string Street { get; set; } = string.Empty;
         }
@@ -82,35 +78,34 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_WhenBaseTypeIsSingleValueObjectWithMutableField_ReportsDiagnostic()
+    public async Task Analyze_WhenBaseTypeIsSingleValueObjectWithMutableField_ReportsFieldDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class SingleValueObject {}
-
-        public sealed class MoneyVo : SingleValueObject
+        public sealed record MoneyVo : SingleValueObject<MoneyVo, decimal>
         {
             public decimal RawAmount;
-            public decimal Amount { get; }
+            private MoneyVo(decimal v) : base(v) {}
         }
         """;
 
         var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
-        diagnostics.Should().ContainSingle(d => d.Id == "ELVO003" && (d.GetMessage().Contains("Property 'RawAmount'") || d.GetMessage().Contains("RawAmount")));
+        diagnostics.Should().ContainSingle(d => d.Id == "ELVO003" && d.GetMessage().Contains("Field 'RawAmount' on Value Object 'MoneyVo'"));
     }
 
     [Fact]
-    public async Task Analyze_WhenBaseTypeIsStringValueObjectWithMutableProperty_ReportsDiagnostic()
+    public async Task Analyze_WhenBaseTypeIsStringValueObjectWithPrivateSetterProperty_ReportsDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class StringValueObject {}
-
-        public sealed class CustomerCode : StringValueObject
+        public sealed record CustomerCode : StringValueObject<CustomerCode>
         {
             public string Code { get; private set; } = string.Empty;
+            private CustomerCode(string v) : base(v) {}
         }
         """;
 
@@ -119,23 +114,100 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
     }
 
     [Fact]
+    public async Task Analyze_WhenPropertyHasNonPrivateInitAccessor_ReportsDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
+
+        public readonly record struct PositiveAmount : IValueObject<PositiveAmount>
+        {
+            public decimal Value { get; init; }
+            internal string Tag { get; init; }
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().HaveCount(2);
+        diagnostics.Should().Contain(d => d.Id == "ELVO003" && d.GetMessage().Contains("Property 'Value'"));
+        diagnostics.Should().Contain(d => d.Id == "ELVO003" && d.GetMessage().Contains("Property 'Tag'"));
+    }
+
+    [Fact]
+    public async Task Analyze_WhenStructValueObjectIsNotReadOnly_ReportsDiagnostic()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
+
+        public struct MutableStructVo : IValueObject
+        {
+            public int Code { get; }
+        }
+
+        public record struct MutableRecordStructVo : IValueObject
+        {
+            public int Code { get; }
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().HaveCount(2);
+        diagnostics.Should().Contain(d => d.Id == "ELVO003" && d.GetMessage().Contains("MutableStructVo"));
+        diagnostics.Should().Contain(d => d.Id == "ELVO003" && d.GetMessage().Contains("MutableRecordStructVo"));
+    }
+
+    [Fact]
+    public async Task Analyze_WhenMembersExposeArrayOrMutableCollections_ReportsDiagnostics()
+    {
+        var source = """
+        namespace SampleNamespace;
+        using System.Collections.Generic;
+        using EricksonLopez.ValueObjects;
+
+        public sealed record OrderLinesVo : ValueObject
+        {
+            public string[] Skus { get; } = [];
+            public List<int> Quantities { get; } = [];
+            public Dictionary<string, int> Map { get; } = [];
+            public HashSet<string> Tags { get; } = [];
+            public ICollection<int> Items { get; } = [];
+            private readonly IList<string> _backingList = [];
+        }
+        """;
+
+        var diagnostics = await RoslynAnalyzerTestHelper.RunAnalyzerAsync(_analyzer, source, TestContext.Current.CancellationToken);
+        diagnostics.Should().HaveCount(6);
+        diagnostics.Should().OnlyContain(d => d.Id == "ELVO003");
+    }
+
+    [Fact]
     public async Task Analyze_WhenValueObjectIsFullyImmutable_DoesNotReportDiagnostic()
     {
         var source = """
         namespace SampleNamespace;
-
-        public interface IValueObject {}
+        using System.Collections.Generic;
+        using System.Collections.Immutable;
+        using EricksonLopez.ValueObjects;
 
         public sealed class ValidVo : IValueObject
         {
             public const int MaxLength = 100;
             public static readonly string DefaultKey = "DEF";
+            private static readonly int[] ChecksumWeights = [1, 3, 7];
             private readonly string _internalValue;
 
-            public ValidVo(string val) => _internalValue = val;
+            private ValidVo(string val) => _internalValue = val;
 
             public string ReadOnlyProp { get; } = string.Empty;
-            public string InitOnlyProp { get; init; } = string.Empty;
+            public string PrivateInitProp { get; private init; } = string.Empty;
+            public ImmutableArray<string> Codes { get; } = ImmutableArray<string>.Empty;
+            public IReadOnlyList<int> Scores { get; } = [];
+        }
+
+        public readonly record struct ValidReadOnlyStructVo : IValueObject<ValidReadOnlyStructVo>
+        {
+            public int Value { get; private init; }
         }
         """;
 
@@ -144,12 +216,14 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
     }
 
     [Fact]
-    public async Task Analyze_WhenNonValueObjectTypeHasMutableProperty_DoesNotReportDiagnostic()
+    public async Task Analyze_WhenNonValueObjectOrThirdPartyTypeHasMutableProperty_DoesNotReportDiagnostic()
     {
         var source = """
-        namespace SampleNamespace;
+        namespace ThirdParty.Domain;
 
-        public sealed class RegularEntity
+        public interface IValueObject {}
+
+        public sealed class RegularEntity : IValueObject
         {
             public string Name { get; set; } = string.Empty;
             public int Age;
@@ -165,11 +239,11 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
     {
         var source = """
         namespace SampleNamespace;
+        using EricksonLopez.ValueObjects;
 
-        public abstract class ValueObject {}
-        public abstract class IntermediateBase : ValueObject {}
+        public abstract record IntermediateBase : ValueObject;
 
-        public sealed class DeepVo : IntermediateBase
+        public sealed record DeepVo : IntermediateBase
         {
             public int MutableCounter { get; set; }
         }
@@ -187,15 +261,6 @@ public sealed class ValueObjectImmutabilityAnalyzerTests
 
         context.ConcurrentExecutionEnabled.Should().BeTrue();
         context.GeneratedCodeFlags.Should().Be(Microsoft.CodeAnalysis.Diagnostics.GeneratedCodeAnalysisFlags.None);
-        context.SymbolActionRegistered.Should().BeTrue();
+        context.CompilationStartActionRegistered.Should().BeTrue();
     }
 }
-
-
-
-
-
-
-
-
-

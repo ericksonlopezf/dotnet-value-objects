@@ -4,12 +4,11 @@ using EricksonLopez.Result;
 namespace EricksonLopez.ValueObjects;
 
 /// <summary>
-/// Represents the identity of the actor who last modified an entity or record.
-/// Normalized to uppercase.
-///
-/// <para><b>Rules:</b> Required, 1–120 characters, uppercase alphanumeric or human/system identifier characters. Stored uppercase.</para>
-/// <para><b>Used by:</b> All bounded contexts (Audit trail, Multi-tenant compliance)</para>
+/// Represents the identity of the actor who last modified an entity or record, normalized to uppercase.
 /// </summary>
+/// <remarks>
+/// Required, 1-120 characters, containing uppercase alphanumeric or human/system identifier characters.
+/// </remarks>
 public sealed record ModifiedBy : StringValueObject<ModifiedBy>
 {
     private ModifiedBy(string value) : base(value) { }
@@ -23,7 +22,7 @@ public sealed record ModifiedBy : StringValueObject<ModifiedBy>
     {
         return StringPipeline.Required(value, nameof(ModifiedBy), 1, 120,
             static n => new ModifiedBy(n), StringPipeline.NormalizeCode,
-            StringPipeline.LooseIdentifierPattern);
+            StringPipeline.AuditActorPattern);
     }
 }
 

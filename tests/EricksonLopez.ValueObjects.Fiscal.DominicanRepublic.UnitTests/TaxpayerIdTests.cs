@@ -116,6 +116,37 @@ public sealed class TaxpayerIdTests
         (a != c).Should().BeTrue();
         a.GetHashCode().Should().Be(b.GetHashCode());
     }
+
+    [Fact]
+    public void Parse_And_TryParse_SucceedsAndFailsCorrectly()
+    {
+        var p1 = TaxpayerId.Parse("1-31-88073-8", System.Globalization.CultureInfo.InvariantCulture);
+        p1.Value.Should().Be("131880738");
+
+        var p2 = TaxpayerId.Parse("1-31-88073-8".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        p2.Value.Should().Be("131880738");
+
+        TaxpayerId.TryParse("1-31-88073-8", null, out var try1).Should().BeTrue();
+        try1!.Value.Should().Be("131880738");
+
+        TaxpayerId.TryParse("1-31-88073-8".AsSpan(), null, out var try2).Should().BeTrue();
+        try2!.Value.Should().Be("131880738");
+
+        Action act1 = () => TaxpayerId.Parse("invalid", System.Globalization.CultureInfo.InvariantCulture);
+        act1.Should().Throw<FormatException>();
+
+        Action act2 = () => TaxpayerId.Parse("invalid".AsSpan(), System.Globalization.CultureInfo.InvariantCulture);
+        act2.Should().Throw<FormatException>();
+
+        TaxpayerId.TryParse("invalid", null, out var fail1).Should().BeFalse();
+        fail1.Should().BeNull();
+
+        TaxpayerId.TryParse((string?)null, null, out var failNull).Should().BeFalse();
+        failNull.Should().BeNull();
+
+        TaxpayerId.TryParse("invalid".AsSpan(), null, out var fail2).Should().BeFalse();
+        fail2.Should().BeNull();
+    }
 }
 
 

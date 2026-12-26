@@ -143,6 +143,14 @@ public sealed class TaxPeriodTests
         TaxPeriod.TryParse("invalid".AsSpan(), null, out var tryFail2).Should().BeFalse();
         tryFail2.Should().Be(default(TaxPeriod));
     }
+
+    [Fact]
+    public void DefaultState_ToStringAndIsInitialized()
+    {
+        default(TaxPeriod).ToString().Should().Be(string.Empty);
+        default(TaxPeriod).IsInitialized.Should().BeFalse();
+        TaxPeriod.Create(2026, 12).Value.IsInitialized.Should().BeTrue();
+    }
 }
 
 

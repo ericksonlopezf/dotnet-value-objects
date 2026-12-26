@@ -90,10 +90,10 @@ public sealed class CuneTests
         tryRes2.Value.Should().Be(ValidCune);
 
         Action invalidParseStr = () => Cune.Parse("invalid", CultureInfo.InvariantCulture);
-        invalidParseStr.Should().Throw<FormatException>().WithMessage("Invalid CUNE: 'invalid'.");
+        invalidParseStr.Should().Throw<FormatException>().WithMessage("The CUNE must contain exactly 96 hexadecimal characters (SHA-384).");
 
         Action invalidParseSpan = () => Cune.Parse("invalid".AsSpan(), CultureInfo.InvariantCulture);
-        invalidParseSpan.Should().Throw<FormatException>().WithMessage("Invalid CUNE: 'invalid'.");
+        invalidParseSpan.Should().Throw<FormatException>().WithMessage("The CUNE must contain exactly 96 hexadecimal characters (SHA-384).");
 
         Cune.TryParse("invalid", null, out var tryFail1).Should().BeFalse();
         tryFail1.Should().Be(default(Cune));

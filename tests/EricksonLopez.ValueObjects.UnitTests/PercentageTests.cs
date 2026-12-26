@@ -79,7 +79,7 @@ public sealed class PercentageTests
         Percentage.Hundred.Value.Should().Be(100m);
         Percentage.Full.Value.Should().Be(100m);
         p1.AsFraction.Should().Be(0.1m);
-        default(Percentage).ToString().Should().Be("0%");
+        default(Percentage).ToString().Should().Be(string.Empty);
 
         ((IComparable)p1).CompareTo((object)p1).Should().Be(0);
         ((IComparable)p1).CompareTo((object)p2).Should().BeNegative();
@@ -89,10 +89,7 @@ public sealed class PercentageTests
             .WithMessage("Object is not a Percentage*")
             .WithParameterName("obj");
 
-        Action pNull = () => ((IComparable)p1).CompareTo(null);
-        pNull.Should().Throw<ArgumentException>()
-            .WithMessage("Object is not a Percentage*")
-            .WithParameterName("obj");
+        ((IComparable)p1).CompareTo(null).Should().BePositive();
     }
 
     [Fact]

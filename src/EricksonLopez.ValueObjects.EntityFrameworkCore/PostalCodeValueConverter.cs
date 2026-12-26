@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
-namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
-
-using System;
-using EricksonLopez.ValueObjects;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
 
 /// <summary>
 /// Provides an Entity Framework Core <see cref="ValueConverter{TModel, TProvider}"/> for <see cref="PostalCode"/>.
@@ -16,7 +14,7 @@ public sealed class PostalCodeValueConverter : ValueConverter<PostalCode, string
     public PostalCodeValueConverter()
         : base(
             postalCode => postalCode.Value,
-            value => PostalCode.Create(value).Value)
+            value => CoreValueObjectFactories.Hydrate(value, PostalCode.Create))
     {
     }
 }

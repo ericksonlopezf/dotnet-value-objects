@@ -1,9 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
-namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
-
-using System;
-using EricksonLopez.ValueObjects;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace EricksonLopez.ValueObjects.EntityFrameworkCore;
 
 /// <summary>
 /// Provides an Entity Framework Core <see cref="ValueConverter{TModel, TProvider}"/> for <see cref="CurrencyCode"/>.
@@ -15,9 +13,8 @@ public sealed class CurrencyCodeValueConverter : ValueConverter<CurrencyCode, st
     /// </summary>
     public CurrencyCodeValueConverter()
         : base(
-            currency => currency.Value,
-            value => CurrencyCode.Create(value).Value)
+            currency => CoreValueObjectFactories.EnsureInitialized(currency, currency.IsInitialized, currency.Value),
+            value => CoreValueObjectFactories.Hydrate(value, CurrencyCode.Create))
     {
     }
 }
-

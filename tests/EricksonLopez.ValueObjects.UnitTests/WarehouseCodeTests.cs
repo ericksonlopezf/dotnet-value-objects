@@ -15,7 +15,7 @@ public sealed class WarehouseCodeTests
 {
     [Theory]
     [InlineData("wh-main-01", "WH-MAIN-01")]
-    [InlineData("bodega_norte", "BODEGA_NORTE")]
+    [InlineData("north_warehouse", "NORTH_WAREHOUSE")]
     public void WarehouseCode_WhenValid_ShouldNormalizeToUpper(string input, string expected)
     {
         var result = WarehouseCode.Create(input);

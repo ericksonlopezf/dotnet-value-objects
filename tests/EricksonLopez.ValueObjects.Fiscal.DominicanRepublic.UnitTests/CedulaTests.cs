@@ -71,8 +71,31 @@ public sealed class CedulaTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Cedula.InvalidLength");
     }
+
+    [Theory]
+    [InlineData("00000000000")]
+    [InlineData("11111111111")]
+    public void Create_RepeatedDigits_ReturnsInvalidPatternError(string repeated)
+    {
+        var result = Cedula.Create(repeated);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Cedula.InvalidPattern");
+    }
+
+    [Fact]
+    public void Create_InvalidJceSeries_ReturnsInvalidSeriesError()
+    {
+        // Series 999 with valid Luhn digit
+        var result = Cedula.Create("99900000018");
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Cedula.InvalidSeries");
+    }
+
+    [Fact]
+    public void Create_ContainsLetters_ReturnsInvalidCharactersError()
+    {
+        var result = Cedula.Create("001ABC45678");
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Cedula.InvalidCharacters");
+    }
 }
-
-
-
-

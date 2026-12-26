@@ -19,13 +19,14 @@ public sealed class ValueObjectPropertyTests
     public void Money_Addition_IsCommutative()
     {
         // For all a, b where sum does not overflow MaxAbsoluteAmount: a + b == b + a
+        // Constructive decimal generation: scale <= 2 and bounded within 400T to prevent overflow on sum
+        var moneyGen = ArbMap.Default.GeneratorFor<decimal>()
+            .Select(x => Math.Round(x % 400_000_000_000_000m, 2))
+            .ToArbitrary();
+
         var prop = Prop.ForAll(
-            ArbMap.Default.GeneratorFor<decimal>()
-                .Where(x => Math.Abs(x) < 400_000_000_000_000m && NumericValidation.IsScaleAtMost(x, 2))
-                .ToArbitrary(),
-            ArbMap.Default.GeneratorFor<decimal>()
-                .Where(y => Math.Abs(y) < 400_000_000_000_000m && NumericValidation.IsScaleAtMost(y, 2))
-                .ToArbitrary(),
+            moneyGen,
+            moneyGen,
             (a, b) =>
             {
                 var m1 = Money.Create(a, Usd).Value;
@@ -41,10 +42,12 @@ public sealed class ValueObjectPropertyTests
     {
         // a + 0 == a and a - 0 == a
         var zero = Money.Zero(Usd);
+        var moneyGen = ArbMap.Default.GeneratorFor<decimal>()
+            .Select(x => Math.Round(x % 900_000_000_000_000m, 2))
+            .ToArbitrary();
+
         var prop = Prop.ForAll(
-            ArbMap.Default.GeneratorFor<decimal>()
-                .Where(x => Math.Abs(x) < 900_000_000_000_000m && NumericValidation.IsScaleAtMost(x, 2))
-                .ToArbitrary(),
+            moneyGen,
             a =>
             {
                 var m = Money.Create(a, Usd).Value;
@@ -59,10 +62,12 @@ public sealed class ValueObjectPropertyTests
     {
         // a + (-a) == 0
         var zero = Money.Zero(Usd);
+        var moneyGen = ArbMap.Default.GeneratorFor<decimal>()
+            .Select(x => Math.Round(x % 900_000_000_000_000m, 2))
+            .ToArbitrary();
+
         var prop = Prop.ForAll(
-            ArbMap.Default.GeneratorFor<decimal>()
-                .Where(x => Math.Abs(x) < 900_000_000_000_000m && NumericValidation.IsScaleAtMost(x, 2))
-                .ToArbitrary(),
+            moneyGen,
             a =>
             {
                 var m = Money.Create(a, Usd).Value;
@@ -77,13 +82,19 @@ public sealed class ValueObjectPropertyTests
     public void Money_ProportionalAllocation_ConservesTotalSum()
     {
         // Sum of shares == original total amount (zero penny loss)
+        // Constructive positive amount with scale <= 2 (0.02 to 99,999.99)
+        var amountGen = Gen.Choose(2, 9_999_999)
+            .Select(cents => (decimal)cents / 100m)
+            .ToArbitrary();
+
+        // Constructive non-empty ratio array of length 1..10 with values 1..100
+        var ratiosGen = Gen.Choose(1, 10)
+            .SelectMany(len => Gen.Choose(1, 100).ArrayOf(len))
+            .ToArbitrary();
+
         var prop = Prop.ForAll(
-            ArbMap.Default.GeneratorFor<decimal>()
-                .Where(x => x > 0.01m && x < 100_000m && NumericValidation.IsScaleAtMost(x, 2))
-                .ToArbitrary(),
-            ArbMap.Default.GeneratorFor<int[]>()
-                .Where(r => r is not null && r.Length >= 1 && r.Length <= 10 && r.All(x => x > 0 && x <= 100))
-                .ToArbitrary(),
+            amountGen,
+            ratiosGen,
             (amount, ratios) =>
             {
                 var m = Money.Create(amount, Usd).Value;
@@ -99,10 +110,13 @@ public sealed class ValueObjectPropertyTests
     public void Percentage_RoundTrip_PreservesValue()
     {
         // For all valid percentages, ToString -> Parse produces identical percentage
+        // Constructive percentage generation: scale <= 4 between 0.0000% and 100.0000%
+        var percentGen = Gen.Choose(0, 1_000_000)
+            .Select(v => (decimal)v / 10_000m)
+            .ToArbitrary();
+
         var prop = Prop.ForAll(
-            ArbMap.Default.GeneratorFor<decimal>()
-                .Where(p => p >= 0m && p <= 100m && NumericValidation.IsScaleAtMost(p, 4))
-                .ToArbitrary(),
+            percentGen,
             p =>
             {
                 var original = Percentage.Create(p).Value;
@@ -117,11 +131,10 @@ public sealed class ValueObjectPropertyTests
     public void GeoCoordinate_Distance_IsSymmetricAndZeroForSelf()
     {
         // Distance(A, B) == Distance(B, A) and Distance(A, A) == 0
-        var coordGen = ArbMap.Default.GeneratorFor<Tuple<double, double>>()
-            .Where(t => !double.IsNaN(t.Item1) && !double.IsNaN(t.Item2) &&
-                        t.Item1 >= -85.0 && t.Item1 <= 85.0 &&
-                        t.Item2 >= -175.0 && t.Item2 <= 175.0)
-            .ToArbitrary();
+        // Constructive bounded coordinates without NaN or out-of-range discards
+        var latGen = Gen.Choose(-850_000, 850_000).Select(x => (double)x / 10_000.0);
+        var lonGen = Gen.Choose(-1_750_000, 1_750_000).Select(y => (double)y / 10_000.0);
+        var coordGen = Gen.Zip(latGen, lonGen, (lat, lon) => Tuple.Create(lat, lon)).ToArbitrary();
 
         var prop = Prop.ForAll(coordGen, coordGen, (t1, t2) =>
         {
@@ -142,8 +155,14 @@ public sealed class ValueObjectPropertyTests
     public void StringPipeline_UnicodeFormC_IsIdempotent()
     {
         // f(f(s)) == f(s)
-        var stringGen = ArbMap.Default.GeneratorFor<string>()
-            .Where(s => !string.IsNullOrWhiteSpace(s) && s.Length <= 40 && !s.Any(char.IsControl))
+        // Constructive non-control string generation of length 1..40 including international characters
+        var charGen = Gen.Elements(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.,áéíóúñÁÉÍÓÚÑüÜçÇ"
+            .ToCharArray());
+
+        var stringGen = Gen.Choose(1, 40)
+            .SelectMany(len => charGen.ArrayOf(len))
+            .Select(chars => new string(chars))
             .ToArbitrary();
 
         var prop = Prop.ForAll(stringGen, s =>

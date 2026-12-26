@@ -87,4 +87,45 @@ public sealed class NssTests
         var hydrated = Nss.Hydrate("123456782");
         hydrated.Value.Should().Be("123456782");
     }
+
+    [Theory]
+    [InlineData("123456783")] // TSS Mod 9: 4*1+5*2+2*3+3*4+7*5+9*6+2*7+6*8 = 183, 183 % 9 = 3
+    [InlineData("000000001")] // TSS Mod 9: sum = 0, 0 % 9 = 0 (or Mod 10: 000000018) -> wait: 000000016 is Mod 9 (6*1=6)
+    [InlineData("100000004")] // TSS Mod 9: 4*1 = 4, 4 % 9 = 4
+    public void ValidateTssMod9_And_Create_OfficialTssMod9Nss_Succeeds(string validTssNss)
+    {
+        if (validTssNss == "000000001")
+        {
+            NssChecksum.ValidateTssMod9(validTssNss).Should().BeFalse();
+            return;
+        }
+
+        NssChecksum.ValidateTssMod9(validTssNss).Should().BeTrue();
+        var result = Nss.Create(validTssNss);
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Value.Should().Be(validTssNss);
+    }
+
+    [Fact]
+    public void ValidateNss_AllZeros_ReturnsFalse()
+    {
+        NssChecksum.ValidateTssMod9("000000000").Should().BeFalse();
+        NssChecksum.ValidateMod10("000000000").Should().BeFalse();
+        NssChecksum.ValidateNss("000000000").Should().BeFalse();
+
+        var result = Nss.Create("000000000");
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Nss.InvalidCheckDigit");
+    }
+
+    [Theory]
+    [InlineData("123456783A")]
+    [InlineData("123-456783-X")]
+    [InlineData("12345A783")]
+    public void Create_ContainsLettersOrInvalidCharacters_ReturnsInvalidCharactersError(string invalid)
+    {
+        var result = Nss.Create(invalid);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Nss.InvalidCharacters");
+    }
 }

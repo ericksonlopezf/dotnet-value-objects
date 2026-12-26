@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using EricksonLopez.Result;
 
@@ -8,19 +9,37 @@ namespace EricksonLopez.ValueObjects;
 /// <summary>
 /// Represents a tax rate percentage value between 0 and 100 inclusive.
 /// </summary>
-public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRate>, IComparable, IParsable<TaxRate>, ISpanParsable<TaxRate>, IFormattable, ISpanFormattable
+public readonly record struct TaxRate :
+    IValueObject<TaxRate>,
+    IComparable<TaxRate>,
+    IComparable,
+    IFormattable,
+    IParsable<TaxRate>,
+    ISpanParsable<TaxRate>,
+    ISpanFormattable
 {
     /// <summary>
     /// Gets the numerical tax rate percentage.
     /// </summary>
     public decimal Value { get; }
 
-    private TaxRate(decimal value) => Value = value;
+    private readonly bool _isInitialized;
+
+    /// <summary>
+    /// Gets a value indicating whether this <see cref="TaxRate"/> instance was initialized through a factory rather than <c>default(TaxRate)</c>.
+    /// </summary>
+    public bool IsInitialized => _isInitialized;
+
+    private TaxRate(decimal value)
+    {
+        Value = value == 0m ? 0m : value;
+        _isInitialized = true;
+    }
 
     /// <summary>
     /// Creates a validated <see cref="TaxRate"/> instance from a percentage value in the range [0, 100].
     /// </summary>
-    /// <param name="value">The tax percentage amount.</param>
+    /// <param name="value">The tax percentage amount (e.g., <c>18m</c> for 18%).</param>
     /// <returns>A successful <see cref="Result{T}"/> containing the validated tax rate, or a validation failure.</returns>
     public static Result<TaxRate> Create(decimal value)
     {
@@ -31,6 +50,22 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     }
 
     /// <summary>
+    /// Creates a validated <see cref="TaxRate"/> instance from a fractional value in the range [0.0, 1.0] (e.g., <c>0.18m</c> for 18%).
+    /// </summary>
+    /// <param name="fraction">The fraction multiplier between 0.0 and 1.0.</param>
+    /// <returns>A successful <see cref="Result{TaxRate}"/> containing the validated tax rate, or a validation failure.</returns>
+    public static Result<TaxRate> FromFraction(decimal fraction)
+    {
+        if (fraction is < 0m or > 1m)
+        {
+            return Result<TaxRate>.Failure(Error.Validation(
+                "TaxRate.OutOfRange", "TaxRate must be between 0 and 100."));
+        }
+
+        return Create(fraction * 100m);
+    }
+
+    /// <summary>
     /// Gets the fractional representation of the tax rate (value divided by 100).
     /// </summary>
     public decimal Fraction => Value / 100m;
@@ -38,7 +73,7 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     /// <summary>
     /// Gets the fractional representation of the tax rate.
     /// </summary>
-    /// <remarks>This property is an alias of <see cref="Fraction"/> provided for fluent readability.</remarks>
+    /// <remarks>Provided as a fluent alias for <see cref="Fraction"/>.</remarks>
     public decimal AsFraction => Fraction;
 
     /// <summary>
@@ -46,15 +81,24 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     /// </summary>
     /// <param name="baseAmount">The base monetary or numeric value.</param>
     /// <returns>The calculated tax amount rounded to 6 decimal places.</returns>
-    public decimal CalculateTax(decimal baseAmount) => Math.Round(baseAmount * Fraction, 6);
+    public decimal CalculateTax(decimal baseAmount)
+    {
+        decimal tax = Math.Round(baseAmount * Fraction, 6);
+        return tax == 0m ? 0m : tax;
+    }
 
     /// <summary>
     /// Calculates the tax amount for a specified monetary value using banker's rounding.
     /// </summary>
     /// <param name="baseAmount">The base monetary value.</param>
     /// <returns>The calculated tax <see cref="Money"/> amount.</returns>
-    public Money CalculateTax(Money baseAmount) =>
-        new(Math.Round(baseAmount.Amount * Fraction, baseAmount.Currency.DecimalPlaces, MidpointRounding.ToEven), baseAmount.Currency);
+    /// <exception cref="DomainException"><paramref name="baseAmount"/> has an uninitialized currency.</exception>
+    public Money CalculateTax(Money baseAmount)
+    {
+        DomainException.ThrowIf(!baseAmount.IsInitialized, "Cannot operate on Money with uninitialized currency.");
+        decimal tax = Math.Round(baseAmount.Amount * Fraction, baseAmount.Currency.DecimalPlaces, MidpointRounding.ToEven);
+        return new Money(tax, baseAmount.Currency);
+    }
 
     /// <summary>
     /// Gets a value indicating whether the tax rate is zero (tax exempt).
@@ -71,12 +115,34 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     /// </summary>
     /// <param name="other">The other tax rate to compare against.</param>
     /// <returns>A value indicating the relative order of the tax rates being compared.</returns>
-    public int CompareTo(TaxRate other) => Value.CompareTo(other.Value);
+    public int CompareTo(TaxRate other)
+    {
+        if (!_isInitialized)
+        {
+            return other._isInitialized ? -1 : 0;
+        }
+
+        if (!other._isInitialized)
+        {
+            return 1;
+        }
+
+        return Value.CompareTo(other.Value);
+    }
 
     /// <inheritdoc/>
-    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="TaxRate"/></exception>
-    public int CompareTo(object? obj) =>
-        obj is TaxRate other ? CompareTo(other) : throw new ArgumentException("Object is not a TaxRate", nameof(obj));
+    /// <exception cref="ArgumentException"><paramref name="obj"/> is not of type <see cref="TaxRate"/>.</exception>
+    public int CompareTo(object? obj)
+    {
+        if (obj is null)
+        {
+            return 1;
+        }
+
+        return obj is TaxRate other
+            ? CompareTo(other)
+            : throw new ArgumentException("Object is not a TaxRate", nameof(obj));
+    }
 
     /// <summary>
     /// Determines whether the left tax rate is less than the right tax rate.
@@ -115,21 +181,41 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
 
     /// <inheritdoc cref="IFormattable.ToString(string?, IFormatProvider?)"/>
     public string ToString(string? format, IFormatProvider? formatProvider) =>
-        $"{Value.ToString(format, formatProvider ?? CultureInfo.InvariantCulture)}%";
+        _isInitialized
+            ? $"{Value.ToString(format, formatProvider ?? CultureInfo.InvariantCulture)}%"
+            : string.Empty;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Attempts to format the value of the current tax rate instance into the provided character span.
+    /// </summary>
+    /// <param name="destination">The destination character span.</param>
+    /// <param name="charsWritten">When this method returns, contains the number of characters written.</param>
+    /// <param name="format">The numeric format specifier.</param>
+    /// <param name="provider">An optional format provider.</param>
+    /// <returns><see langword="true"/> if formatting succeeded; otherwise, <see langword="false"/>.</returns>
     public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
     {
-        string formatted = ToString(format.ToString(), provider);
-        if (formatted.Length <= destination.Length)
+        if (!_isInitialized)
         {
-            formatted.AsSpan().CopyTo(destination);
-            charsWritten = formatted.Length;
+            charsWritten = 0;
             return true;
         }
 
-        charsWritten = 0;
-        return false;
+        if (!Value.TryFormat(destination, out int valChars, format, provider ?? CultureInfo.InvariantCulture))
+        {
+            charsWritten = 0;
+            return false;
+        }
+
+        if (destination.Length < valChars + 1)
+        {
+            charsWritten = 0;
+            return false;
+        }
+
+        destination[valChars] = '%';
+        charsWritten = valChars + 1;
+        return true;
     }
 
     /// <summary>
@@ -138,12 +224,13 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="TaxRate"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid tax rate format</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="s"/> is <see langword="null"/>.</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid tax rate format.</exception>
     public static TaxRate Parse(string s, IFormatProvider? provider = null)
     {
         ArgumentNullException.ThrowIfNull(s);
-        string cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
+        ReadOnlySpan<char> cleaned = s.AsSpan().Trim().TrimEnd('%').Trim();
+        if (!cleaned.IsEmpty && decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
         {
             var result = Create(val);
             if (result.IsSuccess) return result.Value;
@@ -160,27 +247,15 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     /// <param name="provider">An optional format provider.</param>
     /// <param name="result">When this method returns, contains the parsed tax rate if successful; otherwise, default.</param>
     /// <returns><see langword="true"/> if parsed successfully; otherwise, <see langword="false"/>.</returns>
-    public static bool TryParse(string? s, IFormatProvider? provider, out TaxRate result)
+    public static bool TryParse([NotNullWhen(true)] string? s, IFormatProvider? provider, out TaxRate result)
     {
-        if (string.IsNullOrWhiteSpace(s))
+        if (s is null)
         {
             result = default;
             return false;
         }
 
-        string cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
-        {
-            var res = Create(val);
-            if (res.IsSuccess)
-            {
-                result = res.Value;
-                return true;
-            }
-        }
-
-        result = default;
-        return false;
+        return TryParse(s.AsSpan(), provider, out result);
     }
 
     /// <summary>
@@ -189,11 +264,11 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     /// <param name="s">The span of characters to parse.</param>
     /// <param name="provider">An optional format provider.</param>
     /// <returns>The parsed <see cref="TaxRate"/>.</returns>
-    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid tax rate format</exception>
+    /// <exception cref="FormatException"><paramref name="s"/> is not in a valid tax rate format.</exception>
     public static TaxRate Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
     {
         var cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
+        if (!cleaned.IsEmpty && decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
         {
             var result = Create(val);
             if (result.IsSuccess) return result.Value;
@@ -213,7 +288,7 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
     public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out TaxRate result)
     {
         var cleaned = s.Trim().TrimEnd('%').Trim();
-        if (decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
+        if (!cleaned.IsEmpty && decimal.TryParse(cleaned, NumberStyles.Number, provider ?? CultureInfo.InvariantCulture, out decimal val))
         {
             var res = Create(val);
             if (res.IsSuccess)
@@ -227,4 +302,3 @@ public readonly record struct TaxRate : IValueObject<TaxRate>, IComparable<TaxRa
         return false;
     }
 }
-
