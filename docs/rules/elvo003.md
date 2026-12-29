@@ -58,6 +58,6 @@ public readonly record struct Money : IValueObject<Money>
 
 ---
 
-## 🛠️ Automated Code Fix
+## 🛠️ Remediation & Guidance
 
-The analyzer provides a code fix converting mutable `set;` accessors to `init;` or removing them entirely in favor of read-only properties.
+`EricksonLopez.ValueObjects.Analyzers` ships diagnostic enforcement only (`0` `CodeFixProvider`s). Convert mutable `set;` accessors to `get;` or `private init;`, mark fields `readonly`, and declare struct Value Objects as `readonly record struct` or `readonly struct`.

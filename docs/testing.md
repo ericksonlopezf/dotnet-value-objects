@@ -1,6 +1,6 @@
 # Testing Strategy & Verification Architecture
 
-> **Comprehensive Testing Methodology across 14 Test Projects**
+> **Comprehensive Testing Methodology across 15 Test Projects (`14` xUnit Suites + `AotSmokeTest`, `1,664` AST Test Methods)**
 
 ---
 

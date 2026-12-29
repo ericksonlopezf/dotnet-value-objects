@@ -58,6 +58,6 @@ public sealed record class CurrencyCode : IValueObject<CurrencyCode>
 
 ---
 
-## 🛠️ Automated Code Fix
+## 🛠️ Remediation & Guidance
 
-The analyzer offers a template code fix generating the canonical `public static Result<T> Create(...)` skeleton.
+`EricksonLopez.ValueObjects.Analyzers` ships diagnostic enforcement only (`0` `CodeFixProvider`s). Declare a `public static Result<T> Create(...)` factory method on the Value Object type to encapsulate domain validation explicitly.

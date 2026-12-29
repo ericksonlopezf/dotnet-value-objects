@@ -17,5 +17,6 @@
 - `EricksonLopez.ValueObjects.EntityFrameworkCore`: EF Core 10 mappings.
 - `EricksonLopez.ValueObjects.Dapper`: Dapper type handlers.
 - `EricksonLopez.ValueObjects.Serialization.Json`: System.Text.Json converter factory.
-- `EricksonLopez.ValueObjects.Analyzers`: Roslyn analyzers.
-- `EricksonLopez.ValueObjects.Generators`: Incremental source generator.
+- `EricksonLopez.ValueObjects.Analyzers`: Roslyn analyzers (`ELVO001`–`ELVO004`, `0` `CodeFixProvider`s).
+- `EricksonLopez.ValueObjects.Generators`: Incremental source generator (`ValueObjectIncrementalGenerator`).
+- `EricksonLopez.ValueObjects.Testing`: FsCheck property-based `Arbitrary<T>` generators and shrinkers.

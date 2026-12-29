@@ -2,7 +2,7 @@
 
 ## 1. Overview & Architecture
 
-The `EricksonLopez.ValueObjects` continuous integration, compliance, benchmarking, mutation testing, and release delivery pipelines are automated via **11 specialized GitHub Actions workflows** in `.github/workflows/`. All third-party GitHub Actions are pinned to immutable **40-character commit SHAs** for supply-chain security.
+The `EricksonLopez.ValueObjects` continuous integration, compliance, benchmarking, mutation testing, and release delivery pipelines are automated via **10 specialized GitHub Actions workflows** in `.github/workflows/`. All third-party GitHub Actions are pinned to immutable **40-character commit SHAs** for supply-chain security.
 
 ```mermaid
 sequenceDiagram
@@ -19,8 +19,8 @@ sequenceDiagram
     CI->>CI: dotnet build --configuration Release (0 warnings)
     CI->>CI: dotnet test + Coverlet / Codecov / SonarCloud analysis
     CI->>CI: dotnet publish -r linux-x64 tests/EricksonLopez.ValueObjects.AotSmokeTest (ILC NativeAOT)
-    Git->>Gates: Run repo-compliance.yml, stryker-pr.yml & benchmark-regression-gate.yml
-    Gates-->>Git: Verify architectural rules, targeted mutation score (>= 95%), and latency/allocations
+    Git->>Gates: Run repo-compliance.yml & benchmark-regression-gate.yml
+    Gates-->>Git: Verify architectural rules, latency, and zero-allocation invariants
     Git->>Release: Merge release PR / tag v*.*.*
     Release->>Release: Verify mutation freshness gate, pack 14 NuGet packages, Sigstore provenance & OIDC NuGet push
 ```
@@ -35,13 +35,12 @@ sequenceDiagram
 | `.github/workflows/dotnet-build-test.yml` | `workflow_call` | Restores dependencies, builds the solution in `Release` with warnings-as-errors, executes unit/integration tests across target frameworks, and uploads Codecov + SonarCloud telemetry. |
 | `.github/workflows/aot-smoke-test.yml` | `workflow_call`, `push`, `pull_request`, `workflow_dispatch` | Compiles `tests/EricksonLopez.ValueObjects.AotSmokeTest` with the NativeAOT ILC compiler (`PublishAot=true`, `EnableAotAnalyzer=true`, `EnableTrimAnalyzer=true`) across all 11 AOT-compatible packages and executes the native Linux `x64` binary. |
 | `.github/workflows/repo-compliance.yml` | `push` & `pull_request` (`main`), `workflow_dispatch` | Runs `pwsh ./scripts/verify-compliance.ps1` (licensing, `kebab-case` docs, one-type-per-file, `NoWarn` governance, test symmetry) and validates `dotnet pack --configuration Release`. |
-| `.github/workflows/stryker-pr.yml` | `pull_request` (`main`) | Detects modified packages and runs targeted Stryker.NET differential mutation testing enforcing the minimum break threshold (`>= 95%`). |
-| `.github/workflows/mutation-testing.yml` | Weekly `schedule` (`0 4 * * 1`), `workflow_call`, `workflow_dispatch` | Executes the full per-package Stryker.NET mutation matrix, records `summary-*.json` artifacts via `scripts/record-stryker-result.js`, and publishes the commit status gate on `main`. |
+| `.github/workflows/mutation-testing.yml` | Weekly `schedule` (`0 4 * * 1`), `workflow_call`, `workflow_dispatch` | Executes the full 14-package Stryker.NET mutation matrix, records `summary-*.json` artifacts via `scripts/record-stryker-result.js`, and publishes the commit status gate on `main`. |
 | `.github/workflows/benchmark-regression-gate.yml` | `pull_request` (`main`, `develop`), `workflow_dispatch` | Executes BenchmarkDotNet and compares mean latency and zero-allocation invariants against `benchmarks/results/baseline.json` via `scripts/verify-benchmark-gate.ps1`. |
 | `.github/workflows/benchmarks.yml` | `push` (`tags: v*`), `workflow_dispatch` | Runs the full BenchmarkDotNet suite on release tags and archives benchmark artifacts. |
-| `.github/workflows/weekly-benchmarks.yml` | Weekly `schedule` (`0 2 * * 0`), `workflow_dispatch` | Scheduled longitudinal performance tracking across `ValueObjectBenchmarks`, `ParsingBenchmarks`, `SerializationBenchmarks`, and `ComparisonBenchmarks`. |
+| `.github/workflows/weekly-benchmarks.yml` | Weekly `schedule` (`0 2 * * 0`), `workflow_dispatch` | Scheduled longitudinal performance tracking across `ValueObjectBenchmarks`, `ParsingBenchmarks`, `SerializationJsonBenchmarks`, and `DapperTypeHandlerBenchmarks`. |
 | `.github/workflows/release-please.yml` | `push` (`main`) | Automates Semantic Versioning PR generation and GitHub release tagging from Conventional Commits. |
-| `.github/workflows/publish.yml` | `push` (`tags: v*.*.*`), `workflow_dispatch` | Verifies mutation gate freshness (`scripts/verify-mutation-gate.js`), signs assemblies with `SNK_KEY`, packs NuGet `.nupkg` + `.snupkg` artifacts, generates Sigstore build provenance attestations, and publishes via NuGet Trusted Publishing (OIDC). |
+| `.github/workflows/publish.yml` | `push` (`tags: v*.*.*`), `workflow_dispatch` | Verifies mutation gate freshness (`scripts/verify-mutation-gate.js`), signs assemblies via Standard 2A (`EricksonLopez.snk`), packs all 14 NuGet `.nupkg` + `.snupkg` artifacts, generates Sigstore build provenance attestations, and publishes via NuGet Trusted Publishing (OIDC). |
 
 ---
 
@@ -63,7 +62,7 @@ sequenceDiagram
 |---|---|
 | **40-Char Action SHA Pinning** | Every external `uses:` action in `.github/workflows/*.yml` is pinned to an immutable 40-character commit SHA |
 | **Deterministic Builds & SourceLink** | `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, `<EmbedUntrackedSources>true</EmbedUntrackedSources>` |
-| **Dual Strong-Name Signing** | Local/OSS builds default to `<PublicSign>true</PublicSign>` with the public `.snk` blob; `publish.yml` and CI jobs inject `SNK_KEY` (`PublicSign=false`) and fail closed if `SNK_KEY` is missing during release |
+| **Standard 2A Strong-Name Signing** | Full RSA keypair `EricksonLopez.snk` committed at repository root (`PublicSign=false`, `SignAssembly=true`, `PublicKeyToken=f3a287785b2818a1`; `0` `SNK_KEY` secret; signing disabled only during Stryker in-memory mutation runs via `STRYKER_MUTATION_RUN=true`) |
 | **Central Package Management (CPM) & NuGetAudit** | Versions and transitive dependencies pinned in `Directory.Packages.props` (`CentralPackageTransitivePinningEnabled=true`, `NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=low`) |
 | **Dependabot Supply Chain Monitoring** | `.github/dependabot.yml` monitors `nuget` (grouped for `Microsoft.CodeAnalysis*`, `Microsoft.EntityFrameworkCore*`, and test packages) and `github-actions` weekly on Mondays (`open-pull-requests-limit: 10`) |
 | **Compiler Governance (`global.json`)** | SDK pinned to `10.0.100` (`rollForward: latestFeature`), `<LangVersion>14.0</LangVersion>`, `<AnalysisLevel>10.0-recommended</AnalysisLevel>`, and `<ImplicitUsings>disable</ImplicitUsings>` |
@@ -73,11 +72,10 @@ sequenceDiagram
 
 ## 5. GitHub Secrets Inventory
 
-Only secrets explicitly referenced via `${{ secrets.* }}` in `.github/workflows/*.yml` are used:
+Only secrets explicitly referenced via `${{ secrets.* }}` in `.github/workflows/*.yml` are used (`0` `SNK_KEY` secret under Standard 2A committed `EricksonLopez.snk`):
 
 | Secret Name | Referenced In Workflows | Purpose |
 |---|---|---|
-| `SNK_KEY` | `ci.yml`, `dotnet-build-test.yml`, `aot-smoke-test.yml`, `benchmarks.yml`, `benchmark-regression-gate.yml`, `weekly-benchmarks.yml`, `publish.yml` | Base64-encoded Strong-Name RSA private key (`EricksonLopez.snk`) enabling full signing (`PublicSign=false`); mandatory fail-closed in `publish.yml` |
 | `CODECOV_TOKEN` | `ci.yml`, `dotnet-build-test.yml`, `publish.yml` | Uploads OpenCover / Cobertura coverage reports to Codecov |
 | `SONAR_TOKEN` | `ci.yml`, `dotnet-build-test.yml` | Authenticates `dotnet sonarscanner` analysis against SonarCloud |
 | `GITHUB_TOKEN` | `dotnet-build-test.yml` (plus OIDC `id-token: write` in `publish.yml`) | Built-in GitHub Actions token for Sonar PR decoration, Release Please PRs, and Sigstore/NuGet OIDC |

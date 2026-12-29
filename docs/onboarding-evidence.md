@@ -25,7 +25,7 @@ dotnet restore EricksonLopez.ValueObjects.slnx
 # 3. Build solution with zero warnings
 dotnet build EricksonLopez.ValueObjects.slnx --no-restore --configuration Release
 
-# 4. Execute full test suite (1,687 unit & integration tests)
+# 4. Execute full test suite (1,664 AST test methods across 14 xUnit suites + AotSmokeTest)
 dotnet test EricksonLopez.ValueObjects.slnx --no-build --configuration Release
 
 # 5. Run compliance audit

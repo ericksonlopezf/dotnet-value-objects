@@ -61,6 +61,6 @@ public sealed record class Email : StringValueObject<Email>
 
 ---
 
-## 🛠️ Automated Code Fix
+## 🛠️ Remediation & Guidance
 
-The analyzer provides a code fix that automatically changes constructor accessibility from `public` or `internal` to `private`.
+`EricksonLopez.ValueObjects.Analyzers` ships diagnostic enforcement only (`0` `CodeFixProvider`s). Change constructor accessibility from `public` or `internal` to `private` (or `protected` for abstract base types) and route all instantiation through a static `Create(...)` factory returning `Result<T>`.
