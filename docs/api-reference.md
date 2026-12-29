@@ -585,6 +585,7 @@ Aligned with `EricksonLopez.DomainPrimitives.Abstractions 4.0.0` (`: struct` con
 ### 6. Basic Example
 ```csharp
 using EricksonLopez.DomainPrimitives;
+using EricksonLopez.DomainPrimitives.Validation;
 using EricksonLopez.Result;
 using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.DomainPrimitives;
@@ -1043,7 +1044,7 @@ All 6 regional fiscal assemblies target `net10.0` with `Full` Native AOT safety 
 | Type | Kind | Summary |
 |---|---|---|
 | `ValueObjectDomainPrimitiveExtensions` | `static class` | Bidirectional adapters (`ToDomainPrimitive`, `ToStrongId`, `ToValueObject`, `FromDomainPrimitive`, `FromStrongId`) preserving domain invariants. |
-| `DomainPrimitiveErrorExtensions` | `static class` | Lossless error mapping (`ToError`, `ToPrimitiveError`) between `EricksonLopez.DomainPrimitives.PrimitiveError` and `EricksonLopez.Result.Error`. |
+| `DomainPrimitiveErrorExtensions` | `static class` | Lossless error mapping (`ToError`, `ToPrimitiveError`) between `EricksonLopez.DomainPrimitives.Validation.PrimitiveError` and `EricksonLopez.Result.Error`. |
 
 ### `EricksonLopez.ValueObjects.Analyzers` & `EricksonLopez.ValueObjects.Generators`
 
