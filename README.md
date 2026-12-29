@@ -461,6 +461,7 @@ public sealed class ShippingService
 
 ```csharp
 using System;
+using System.Globalization;
 using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -485,8 +486,10 @@ public sealed class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        // Composite multi-column Value Objects (Amount + Currency) map cleanly via ComplexProperty
-        modelBuilder.Entity<OrderEntity>().ComplexProperty(o => o.TotalPrice);
+        // Map Money via HasConversion (Money's (decimal, CurrencyCode) constructor is internal)
+        modelBuilder.Entity<OrderEntity>().Property(o => o.TotalPrice).HasConversion(
+            static m => $"{m.Amount.ToString(CultureInfo.InvariantCulture)} {m.Currency.Value}",
+            static s => Money.Parse(s, CultureInfo.InvariantCulture));
     }
 }
 ```

@@ -62,6 +62,8 @@ if (priceResult.IsSuccess && discountResult.IsSuccess)
 NodaMoney typically requires custom value converters. Replace them with:
 
 ```csharp
+using System.Globalization;
+using EricksonLopez.ValueObjects;
 using EricksonLopez.ValueObjects.Dapper;
 using EricksonLopez.ValueObjects.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -75,8 +77,10 @@ protected override void ConfigureConventions(ModelConfigurationBuilder configura
 
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    // Maps multi-column Money (Amount + Currency) cleanly as an EF Core ComplexProperty
-    modelBuilder.Entity<InvoiceEntity>().ComplexProperty(x => x.Total);
+    // Map Money via HasConversion (or store Amount + Currency as separate properties)
+    modelBuilder.Entity<InvoiceEntity>().Property(x => x.Total).HasConversion(
+        static m => $"{m.Amount.ToString(CultureInfo.InvariantCulture)} {m.Currency.Value}",
+        static s => Money.Parse(s, CultureInfo.InvariantCulture));
 }
 
 // Dapper (application startup)

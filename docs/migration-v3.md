@@ -15,7 +15,7 @@
 
 1. Replace public constructors with `Type.Create(...)` factory calls.
 2. Check `Result.IsSuccess` before accessing `.Value` (never use `default(T)` for struct value objects — enforced at compile time by `ELVO004`).
-3. Call `configurationBuilder.ConfigureDomainValueObjects()` inside EF Core `ConfigureConventions(ModelConfigurationBuilder)` (and map multi-column `Money` via `ComplexProperty`).
+3. Call `configurationBuilder.ConfigureDomainValueObjects()` inside EF Core `ConfigureConventions(ModelConfigurationBuilder)` (and map `Money` via `HasConversion` or separate `decimal` + `CurrencyCode` columns).
 4. Register Dapper type handlers using `ValueObjectTypeHandlers.RegisterAll()`.
 
 ---

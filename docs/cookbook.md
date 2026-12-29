@@ -122,7 +122,7 @@ public static class CrossBorderTaxIdRouter
             "DO" => Rnc.Create(rawTaxId).Map(static r => r.Value),
             "MX" => Rfc.Create(rawTaxId).Map(static r => r.Value),
             "CL" => Rut.Create(rawTaxId).Map(static r => r.ToCanonicalString()),
-            "CO" => Nit.Create(rawTaxId).Map(static n => n.Value),
+            "CO" => Nit.Create(rawTaxId).Map(static n => n.ToCanonicalString()),
             "PE" => Ruc.Create(rawTaxId).Map(static r => r.Value),
             "AR" => Cuit.Create(rawTaxId).Map(static c => c.Value),
             _ => Result<string>.Failure(Error.Validation("Country.Unsupported", $"No fiscal satellite configured for '{country.Value}'."))
